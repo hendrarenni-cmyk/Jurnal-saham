@@ -1,0 +1,1561 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0B1120" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Jurnal Trading Saham — Dashboard IDX</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root, [data-theme="dark"] {
+      --bg: #0B1120;
+      --bg-card: #121A2A;
+      --bg-card-2: #172136;
+      --bg-input: #0D1422;
+      --border: #1E293B;
+      --border-soft: #24324B;
+      --text: #F1F5F9;
+      --text-muted: #94A3B8;
+      --text-dim: #64748B;
+      --amber: #F5A623;
+      --amber-hover: #E09416;
+      --amber-bg: rgba(245, 166, 35, 0.14);
+      --amber-bd: rgba(245, 166, 35, 0.42);
+      --amber-text: #0B1120;
+      --tab-active-bg: #1E293B;
+      --subtab-bg: #172136;
+      --subtab-active: #334155;
+      --up: #34D399;
+      --up-bg: rgba(52, 211, 153, 0.13);
+      --dn: #FB7185;
+      --dn-bg: rgba(251, 113, 133, 0.13);
+      --cyan: #38BDF8;
+      --nav-bg: rgba(15, 22, 36, 0.96);
+      color-scheme: dark;
+    }
+
+    [data-theme="light"] {
+      --bg: #F1F5F9;
+      --bg-card: #FFFFFF;
+      --bg-card-2: #F8FAFC;
+      --bg-input: #F1F5F9;
+      --border: #E2E8F0;
+      --border-soft: #CBD5E1;
+      --text: #0F172A;
+      --text-muted: #64748B;
+      --text-dim: #94A3B8;
+      --amber: #D97706;
+      --amber-hover: #B45309;
+      --amber-bg: #FEF3C7;
+      --amber-bd: #FCD34D;
+      --amber-text: #FFFFFF;
+      --tab-active-bg: #FEF3C7;
+      --subtab-bg: #E2E8F0;
+      --subtab-active: #FFFFFF;
+      --up: #059669;
+      --up-bg: #ECFDF5;
+      --dn: #E11D48;
+      --dn-bg: #FFF1F2;
+      --cyan: #0284C7;
+      --nav-bg: rgba(255, 255, 255, 0.96);
+      color-scheme: light;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      padding-bottom: 150px;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    .tabular { font-variant-numeric: tabular-nums; }
+    .card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border);
+    }
+    .card-2 {
+      background-color: var(--bg-card-2);
+      border: 1px solid var(--border-soft);
+    }
+    .inp {
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-soft);
+      color: var(--text);
+    }
+    .inp:focus {
+      outline: none;
+      border-color: var(--amber);
+      box-shadow: 0 0 0 2px rgba(245, 166, 35, 0.18);
+    }
+    .btn-amber {
+      background-color: var(--amber);
+      color: var(--amber-text);
+      transition: background-color 0.15s ease, transform 0.15s ease;
+    }
+    .btn-amber:hover { background-color: var(--amber-hover); }
+    .btn-amber:active { transform: scale(0.98); }
+
+    .chip-amber {
+      background-color: var(--amber-bg);
+      color: var(--amber);
+      border: 1px solid var(--amber-bd);
+    }
+    .up { color: var(--up); }
+    .dn { color: var(--dn); }
+    .up-pill { color: var(--up); background-color: var(--up-bg); }
+    .dn-pill { color: var(--dn); background-color: var(--dn-bg); }
+    .muted { color: var(--text-muted); }
+    .dim { color: var(--text-dim); }
+
+    .top-tab {
+      color: var(--text-muted);
+      transition: all 0.18s ease;
+    }
+    .top-tab.active {
+      background-color: var(--tab-active-bg);
+      color: var(--amber);
+    }
+
+    .sub-tab {
+      color: var(--text-muted);
+      transition: all 0.18s ease;
+    }
+    .sub-tab.active {
+      background-color: var(--subtab-active);
+      color: var(--text);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+    }
+
+    .bottom-nav {
+      background-color: var(--nav-bg);
+      border-top: 1px solid var(--border);
+      backdrop-filter: blur(12px);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    .nav-btn { color: var(--text-muted); transition: color 0.15s ease; }
+    .nav-btn.active { color: var(--amber); }
+    .nav-btn.active .nav-icon-wrap { background-color: var(--amber-bg); }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background-color: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+    }
+    .kpi-cell {
+      padding: 12px 13px;
+      min-width: 0;
+    }
+    .kpi-cell:nth-child(odd) { border-right: 1px solid var(--border); }
+    .kpi-cell:nth-child(1), .kpi-cell:nth-child(2) { border-bottom: 1px solid var(--border); }
+    .kpi-val {
+      font-size: clamp(14.5px, 4.3vw, 18.5px);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Compact responsive holdings rows — zero horizontal overflow */
+    .hold-row {
+      border-bottom: 1px solid var(--border);
+      transition: background-color 0.15s ease;
+    }
+    .hold-row:last-child { border-bottom: 0; }
+    .hold-row-grid {
+      display: grid;
+      grid-template-columns: 1.05fr 0.95fr 1.05fr 0.95fr;
+      gap: 4px;
+      align-items: center;
+      padding: 11px 10px;
+      cursor: pointer;
+    }
+    @media (max-width: 390px) {
+      .hold-row-grid {
+        grid-template-columns: 1fr 0.9fr 1fr 0.95fr;
+        padding: 10px 8px;
+        gap: 3px;
+      }
+      .cell-main { font-size: 11.5px !important; }
+      .cell-sub { font-size: 10px !important; }
+    }
+    .no-scroll::-webkit-scrollbar { display: none; }
+    .no-scroll { scrollbar-width: none; }
+
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+    input[type="number"] { -moz-appearance: textfield; }
+  </style>
+</head>
+<body class="antialiased">
+  <div class="max-w-lg mx-auto px-3 pt-3">
+    <!-- Main View Container -->
+    <div id="app"></div>
+  </div>
+
+  <!-- Floating Action Button (+ Transaksi) -->
+  <button type="button" id="fabBtn"
+    class="btn-amber fixed right-4 bottom-20 sm:right-[calc(50%-240px)] z-30 rounded-full px-5 py-3.5 text-sm font-extrabold flex items-center gap-2 shadow-xl"
+    style="box-shadow: 0 10px 26px -6px rgba(245, 166, 35, 0.45);">
+    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round">
+      <path d="M12 5v14M5 12h14"></path>
+    </svg>
+    Transaksi
+  </button>
+
+  <!-- Bottom Navigation Bar -->
+  <nav class="bottom-nav fixed bottom-0 left-0 right-0 z-20">
+    <div class="max-w-lg mx-auto grid grid-cols-5 px-1 py-1.5" id="bottomNav">
+      <button type="button" data-nav="dashboard" class="nav-btn flex flex-col items-center gap-0.5 py-1">
+        <span class="nav-icon-wrap px-3 py-1 rounded-full">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 10.5 12 3l9 7.5"></path>
+            <path d="M5 9.5V20h14V9.5"></path>
+          </svg>
+        </span>
+        <span class="text-[10px] font-semibold">Dashboard</span>
+      </button>
+      <button type="button" data-nav="portofolio" class="nav-btn active flex flex-col items-center gap-0.5 py-1">
+        <span class="nav-icon-wrap px-3 py-1 rounded-full">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="8" width="18" height="12" rx="2.5"></rect>
+            <path d="M7 8V6a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v2"></path>
+            <path d="M3 13h18"></path>
+          </svg>
+        </span>
+        <span class="text-[10px] font-semibold">Portofolio</span>
+      </button>
+      <button type="button" data-nav="watchlist" class="nav-btn flex flex-col items-center gap-0.5 py-1">
+        <span class="nav-icon-wrap px-3 py-1 rounded-full">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z"></path>
+          </svg>
+        </span>
+        <span class="text-[10px] font-semibold">Watchlist</span>
+      </button>
+      <button type="button" data-nav="riwayat" class="nav-btn flex flex-col items-center gap-0.5 py-1">
+        <span class="nav-icon-wrap px-3 py-1 rounded-full">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+            <path d="M3 3v5h5"></path>
+            <path d="M12 7v5l3 2"></path>
+          </svg>
+        </span>
+        <span class="text-[10px] font-semibold">Riwayat</span>
+      </button>
+      <button type="button" data-nav="menu" class="nav-btn flex flex-col items-center gap-0.5 py-1">
+        <span class="nav-icon-wrap px-3 py-1 rounded-full">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <path d="M4 7h16M4 12h16M4 17h16"></path>
+          </svg>
+        </span>
+        <span class="text-[10px] font-semibold">Menu</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Transaction Modal -->
+  <div id="txModal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-40 hidden items-end sm:items-center justify-center">
+    <div class="card w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-base font-extrabold">Catat Transaksi Saham</h3>
+        <button type="button" id="closeTxModal" class="text-xs font-semibold px-2.5 py-1 rounded-lg muted hover:opacity-80">Tutup</button>
+      </div>
+      <div class="grid grid-cols-3 gap-2 mb-4" id="txTypeSeg">
+        <button type="button" data-tx-type="beli" class="py-2 rounded-xl text-xs font-bold border">BELI</button>
+        <button type="button" data-tx-type="jual" class="py-2 rounded-xl text-xs font-bold border">JUAL</button>
+        <button type="button" data-tx-type="dividen" class="py-2 rounded-xl text-xs font-bold border">DIVIDEN</button>
+      </div>
+      <form id="txForm" class="space-y-3">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] font-semibold muted mb-1">Tanggal</label>
+            <input type="date" id="txDate" required class="inp w-full rounded-xl px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold muted mb-1">Kode Saham IDX</label>
+            <input type="text" id="txCode" required maxlength="6" placeholder="Mis. BBCA"
+              class="inp w-full rounded-xl px-3 py-2 text-sm uppercase font-bold" />
+          </div>
+        </div>
+        <div id="txTradeFields" class="space-y-3">
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] font-semibold muted mb-1">Jumlah Lot (1 lot = 100 lbr)</label>
+              <input type="number" id="txLot" min="0.01" step="any" placeholder="1" class="inp w-full rounded-xl px-3 py-2 text-sm tabular font-semibold" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold muted mb-1">Harga / Lembar (Rp)</label>
+              <input type="number" id="txPrice" min="1" step="any" placeholder="2870" class="inp w-full rounded-xl px-3 py-2 text-sm tabular font-semibold" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold muted mb-1">Fee Broker (Rp, opsional)</label>
+            <input type="number" id="txFee" min="0" step="any" placeholder="0" class="inp w-full rounded-xl px-3 py-2 text-sm tabular" />
+          </div>
+        </div>
+        <div id="txDivField" class="hidden">
+          <label class="block text-[11px] font-semibold muted mb-1">Total Dividen Diterima (Rp)</label>
+          <input type="number" id="txAmt" min="1" step="any" placeholder="150000" class="inp w-full rounded-xl px-3 py-2 text-sm tabular font-semibold" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold muted mb-1">Catatan / Alasan Trading (opsional)</label>
+          <input type="text" id="txNote" maxlength="160" placeholder="Mis. Akumulasi dekat support" class="inp w-full rounded-xl px-3 py-2 text-sm" />
+        </div>
+        <div id="txEst" class="text-xs muted tabular px-3 py-2 rounded-xl card-2">Estimasi nilai: Rp 0</div>
+        <div id="txErr" class="text-xs font-semibold dn hidden"></div>
+        <div class="flex gap-2 pt-1">
+          <button type="button" id="cancelTxBtn" class="card-2 flex-1 py-2.5 rounded-xl text-sm font-bold">Batal</button>
+          <button type="submit" class="btn-amber flex-[2] py-2.5 rounded-xl text-sm font-extrabold">Simpan Transaksi</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Bulk Update Price IDX Modal -->
+  <div id="priceModal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-40 hidden items-end sm:items-center justify-center">
+    <div class="card w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-base font-extrabold">Update Harga Saham IDX</h3>
+        <button type="button" id="closePriceModal" class="text-xs font-semibold px-2.5 py-1 rounded-lg muted">Tutup</button>
+      </div>
+      <p class="text-xs muted leading-relaxed mb-3">
+        Di Chrome mandiri tanpa server backend, bursa IDX memblokir pengambilan harga otomatis langsung dari browser. Kamu bisa memperbarui harga cepat dengan <b>mengubah langsung di baris saham</b> atau <b>tempel daftar harga</b> di bawah ini:
+      </p>
+      <textarea id="bulkPriceInput" rows="5" class="inp w-full rounded-xl p-3 text-xs font-mono leading-relaxed" placeholder="BBRI 2870&#10;BMRI 3800&#10;ADRO 2320"></textarea>
+      <div class="flex gap-2 mt-3">
+        <button type="button" id="autoFetchIdxBtn" class="card-2 flex-1 py-2.5 rounded-xl text-xs font-bold">Coba Ambil Otomatis</button>
+        <button type="button" id="applyBulkPriceBtn" class="btn-amber flex-1 py-2.5 rounded-xl text-xs font-extrabold">Terapkan Harga</button>
+      </div>
+      <div id="priceModalInfo" class="text-[11px] muted mt-2.5"></div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full text-xs font-bold shadow-lg opacity-0 pointer-events-none transition-opacity duration-200"
+    style="background: var(--text); color: var(--bg);"></div>
+
+  <script>
+    const LS_KEY = 'jurnal-saham-pro-v1';
+    const THEME_KEY = 'jurnal-saham-pro-theme';
+
+    const DEFAULT_STATE = {
+      tx: [
+        { id: 1700000000001, date: '2026-01-15', type: 'beli', code: 'BBRI', lot: 13, price: 2347, fee: 900, note: 'Portofolio awal' },
+        { id: 1700000000002, date: '2026-02-10', type: 'beli', code: 'BMRI', lot: 2, price: 3000, fee: 0, note: 'Portofolio awal' },
+        { id: 1700000000003, date: '2026-03-05', type: 'beli', code: 'ADRO', lot: 2, price: 2000, fee: 0, note: 'Portofolio awal' }
+      ],
+      px: { BBRI: 2870, BMRI: 3800, ADRO: 2320 },
+      pxAt: '18/12/2026, 23.25.59 (data awal)',
+      dh: {
+        BBRI: [
+          { y: 2026, m: 1, dps: 137 },
+          { y: 2026, m: 4, dps: 208.4 },
+          { y: 2026, m: 5, dps: 209 }
+        ],
+        BMRI: [
+          { y: 2026, m: 1, dps: 100 },
+          { y: 2026, m: 4, dps: 466.18 },
+          { y: 2026, m: 5, dps: 376.96 },
+          { y: 2026, m: 10, dps: 66 }
+        ],
+        ADRO: [
+          { y: 2026, m: 1, dps: 145.14 },
+          { y: 2026, m: 5, dps: 117 },
+          { y: 2026, m: 12, dps: 223.52 }
+        ]
+      },
+      dhAt: '18/12/2026, 23.31.23 (data awal)',
+      watchlist: [
+        { code: 'BBCA', target: 9000, note: 'Tunggu area support kuat' },
+        { code: 'BBNI', target: 4200, note: 'Pantau dividen yield' }
+      ],
+      targets: { BBRI: 3500, BMRI: 4500, ADRO: 2800 },
+      metrics: {
+        BBRI: { pe: '', pbv: '', roe: '', sector: 'Perbankan' },
+        BMRI: { pe: '', pbv: '', roe: '', sector: 'Perbankan' },
+        ADRO: { pe: '', pbv: '', roe: '', sector: 'Energi' }
+      }
+    };
+
+    const LOGO_COLORS = [
+      ['#1D4ED8', '#38BDF8'],
+      ['#0F766E', '#34D399'],
+      ['#B45309', '#F5A623'],
+      ['#6D28D9', '#A78BFA'],
+      ['#BE123C', '#FB7185'],
+      ['#0369A1', '#22D3EE']
+    ];
+
+    function getLogoColors(code) {
+      let sum = 0;
+      for (let i = 0; i < code.length; i++) sum += code.charCodeAt(i);
+      return LOGO_COLORS[sum % LOGO_COLORS.length];
+    }
+
+    let S = JSON.parse(JSON.stringify(DEFAULT_STATE));
+    try {
+      const raw = JSON.parse(localStorage.getItem(LS_KEY) || 'null');
+      if (raw && Array.isArray(raw.tx)) {
+        S = { ...JSON.parse(JSON.stringify(DEFAULT_STATE)), ...raw };
+      }
+    } catch (e) {}
+
+    let ui = {
+      nav: 'portofolio',          // dashboard | portofolio | watchlist | riwayat | menu
+      topTab: 'Holdings',         // Ringkasan | Performa | Holdings
+      subTab: 'Posisi',           // Posisi | Dividen | Monitoring | Valuasi
+      search: '',
+      sortBy: 'mv',               // asset | mv | pl | plp | weight
+      sortDir: 'desc',            // asc | desc
+      expanded: null,
+      txType: 'beli',
+      histFilter: 'semua',
+      pendDel: null,
+      theme: 'dark'
+    };
+
+    try {
+      const th = localStorage.getItem(THEME_KEY);
+      if (th === 'light' || th === 'dark') ui.theme = th;
+    } catch (e) {}
+
+    let charts = {};
+    let toastTimer = null;
+
+    function save() {
+      try { localStorage.setItem(LS_KEY, JSON.stringify(S)); } catch (e) {}
+    }
+
+    function applyTheme(t) {
+      ui.theme = t;
+      document.documentElement.setAttribute('data-theme', t);
+      try { localStorage.setItem(THEME_KEY, t); } catch (e) {}
+    }
+    applyTheme(ui.theme);
+
+    const esc = s => String(s || '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+    const fmtNum = n => Math.round(n).toLocaleString('id-ID');
+    const fmtRp = n => (n < 0 ? '-' : '') + 'Rp ' + fmtNum(Math.abs(n));
+    const fmtRpShort = n => {
+      const abs = Math.abs(n);
+      const sign = n < 0 ? '-' : '';
+      if (abs >= 1e9) return sign + 'Rp ' + (abs / 1e9).toFixed(2).replace('.', ',') + 'M';
+      if (abs >= 1e6) return sign + 'Rp ' + (abs / 1e6).toFixed(2).replace('.', ',') + 'jt';
+      return fmtRp(n);
+    };
+    const fmtPct = n => (n > 0 ? '+' : '') + n.toFixed(2).replace('.', ',') + '%';
+    const cls = n => n > 0 ? 'up' : n < 0 ? 'dn' : 'muted';
+
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('opacity-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('opacity-0'), 2000);
+    }
+
+    function calc() {
+      const sortedTx = [...S.tx].sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
+      const pos = {}, sold = [], divs = [];
+      let realized = 0;
+
+      for (const t of sortedTx) {
+        if (t.type === 'dividen') { divs.push(t); continue; }
+        const p = pos[t.code] || (pos[t.code] = { code: t.code, sh: 0, cost: 0, rl: 0, dv: 0 });
+        const sh = t.lot * 100;
+        if (t.type === 'beli') {
+          p.sh += sh;
+          p.cost += sh * t.price + (t.fee || 0);
+        } else {
+          const avg = p.sh ? p.cost / p.sh : 0;
+          const pl = sh * t.price - (t.fee || 0) - avg * sh;
+          p.sh -= sh;
+          p.cost -= avg * sh;
+          if (p.sh <= 0) { p.sh = 0; p.cost = 0; }
+          p.rl += pl;
+          realized += pl;
+          sold.push({ date: t.date, code: t.code, pl, cost: avg * sh });
+        }
+      }
+      for (const d of divs) {
+        const p = pos[d.code] || (pos[d.code] = { code: d.code, sh: 0, cost: 0, rl: 0, dv: 0 });
+        p.dv += d.amt;
+      }
+
+      const hold = Object.values(pos).filter(p => p.sh > 0).map(p => {
+        const avg = p.cost / p.sh;
+        const last = Number(S.px[p.code]) > 0 ? Number(S.px[p.code]) : avg;
+        const mv = last * p.sh;
+        const pl = mv - p.cost;
+        const plp = p.cost > 0 ? (pl / p.cost) * 100 : 0;
+        return { ...p, avg, last, mv, pl, plp, lots: p.sh / 100 };
+      });
+
+      const inv = hold.reduce((a, h) => a + h.cost, 0);
+      const mv = hold.reduce((a, h) => a + h.mv, 0);
+      const totalDv = divs.reduce((a, d) => a + d.amt, 0);
+      const lots = hold.reduce((a, h) => a + h.lots, 0);
+
+      // 12-month dividend projection using historical DPS
+      const dh = S.dh || {};
+      const MN = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+      const per = {};
+      hold.forEach(x => {
+        const mm = {};
+        (dh[x.code] || []).forEach(r => {
+          if (r.m >= 1 && r.m <= 12 && r.dps > 0 && (!mm[r.m] || r.y > mm[r.m].y)) mm[r.m] = r;
+        });
+        per[x.code] = mm;
+      });
+      const now = new Date();
+      const divMonths = [];
+      let projDiv12 = 0;
+      for (let i = 1; i <= 12; i++) {
+        const d = new Date(now.getFullYear(), now.getMonth() + i, 1);
+        const m = d.getMonth() + 1;
+        let items = [], sum = 0;
+        hold.forEach(x => {
+          const r = per[x.code][m];
+          if (r) {
+            const a = r.dps * x.sh;
+            items.push({ code: x.code, a, dps: r.dps });
+            sum += a;
+          }
+        });
+        divMonths.push({ label: MN[m - 1] + ' ' + d.getFullYear(), sum, items });
+        projDiv12 += sum;
+      }
+
+      hold.forEach(h => {
+        h.weight = inv > 0 ? (h.cost / inv) * 100 : 0;
+        h.annualDiv = Object.values(per[h.code] || {}).reduce((acc, r) => acc + r.dps * h.sh, 0);
+        h.yoc = h.cost > 0 ? (h.annualDiv / h.cost) * 100 : 0;
+      });
+
+      return { pos, hold, sold, divs, realized, inv, mv, pl: mv - inv, plp: inv > 0 ? ((mv - inv) / inv) * 100 : 0, totalDv, lots, divMonths, projDiv12, per, MN };
+    }
+
+    function destroyCharts() {
+      Object.values(charts).forEach(ch => { if (ch) ch.destroy(); });
+      charts = {};
+    }
+
+    function logoBadge(code) {
+      const [c1, c2] = getLogoColors(code);
+      return `<div class="w-8 h-8 rounded-full flex items-center justify-center text-[10px] font-extrabold text-white shrink-0 shadow-sm"
+        style="background: linear-gradient(135deg, ${c1}, ${c2});">${esc(code.slice(0, 3))}</div>`;
+    }
+
+    function renderTopTabs() {
+      return `
+        <div class="card rounded-2xl p-1 mb-2.5 grid grid-cols-4 gap-1">
+          <button type="button" data-top-tab="Ringkasan" class="top-tab text-xs font-semibold py-2 rounded-xl ${ui.topTab === 'Ringkasan' ? 'active' : ''}">Ringkasan</button>
+          <button type="button" data-top-tab="Performa" class="top-tab text-xs font-semibold py-2 rounded-xl ${ui.topTab === 'Performa' ? 'active' : ''}">Performa</button>
+          <button type="button" data-top-tab="Holdings" class="top-tab text-xs font-semibold py-2 rounded-xl ${ui.topTab === 'Holdings' ? 'active' : ''}">Holdings</button>
+          <button type="button" data-nav="menu" class="top-tab text-xs font-semibold py-2 rounded-xl flex items-center justify-center gap-0.5">
+            Lainnya
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+        </div>
+      `;
+    }
+
+    function renderSubTabs() {
+      const list = ['Posisi', 'Dividen', 'Monitoring', 'Valuasi'];
+      return `
+        <div class="rounded-2xl p-1 mb-3 grid grid-cols-4 gap-1" style="background: var(--subtab-bg);">
+          ${list.map(s => `<button type="button" data-sub-tab="${s}" class="sub-tab text-[11.5px] font-semibold py-2 rounded-xl ${ui.subTab === s ? 'active' : ''}">${s}</button>`).join('')}
+        </div>
+      `;
+    }
+
+    function renderKpi2x2(c) {
+      return `
+        <div class="kpi-grid mb-3">
+          <div class="kpi-cell">
+            <div class="flex items-center gap-1.5">
+              <span class="text-[10px] font-bold uppercase tracking-wider muted">Nilai Pasar</span>
+              <span class="text-[9px] font-bold dim">IDR</span>
+            </div>
+            <div class="kpi-val mt-1">${fmtRp(c.mv)}</div>
+          </div>
+          <div class="kpi-cell">
+            <div class="text-[10px] font-bold uppercase tracking-wider muted">Invested</div>
+            <div class="kpi-val mt-1">${fmtRp(c.inv)}</div>
+          </div>
+          <div class="kpi-cell">
+            <div class="text-[10px] font-bold uppercase tracking-wider muted">Potensi P/L</div>
+            <div class="mt-1 flex items-baseline gap-1.5 flex-wrap">
+              <span class="kpi-val ${cls(c.pl)}">${fmtRp(c.pl)}</span>
+              <span class="text-[11px] font-bold tabular ${cls(c.pl)}">${fmtPct(c.plp)}</span>
+            </div>
+          </div>
+          <div class="kpi-cell">
+            <div class="flex items-start justify-between gap-1">
+              <div class="text-[10px] font-bold uppercase tracking-wider muted leading-tight">Proyeksi Dividen<br/>12 Bulan</div>
+              <button type="button" data-sub-tab="Dividen" class="chip-amber text-[10px] font-bold px-2 py-0.5 rounded-lg shrink-0">Detail</button>
+            </div>
+            <div class="kpi-val mt-1">${fmtRp(c.projDiv12)}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderHoldingsPosisi(c) {
+      let rows = [...c.hold];
+      if (ui.search.trim()) {
+        const q = ui.search.trim().toUpperCase();
+        rows = rows.filter(x => x.code.includes(q));
+      }
+      const dir = ui.sortDir === 'asc' ? 1 : -1;
+      rows.sort((a, b) => {
+        if (ui.sortBy === 'asset') return a.code.localeCompare(b.code) * dir;
+        return ((a[ui.sortBy] || 0) - (b[ui.sortBy] || 0)) * dir;
+      });
+
+      const listHtml = rows.length ? rows.map(x => {
+        const isOpen = ui.expanded === x.code;
+        return `
+          <div class="hold-row">
+            <div class="hold-row-grid" data-expand="${esc(x.code)}">
+              <div class="flex items-center gap-2 min-w-0">
+                ${logoBadge(x.code)}
+                <div class="min-w-0">
+                  <div class="cell-main text-[12.5px] font-extrabold flex items-center gap-0.5 truncate">
+                    ${esc(x.code)}
+                    <svg class="w-3 h-3 dim transition-transform ${isOpen ? 'rotate-180' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m6 9 6 6 6-6"/></svg>
+                  </div>
+                  <div class="cell-sub text-[10.5px] muted tabular">${fmtNum(x.lots)} lot</div>
+                </div>
+              </div>
+              <div class="text-right min-w-0">
+                <div class="cell-main text-[12px] font-bold tabular whitespace-nowrap">${fmtRp(x.last)}</div>
+                <div class="cell-sub text-[10.5px] muted tabular whitespace-nowrap">${fmtRp(x.avg)}</div>
+              </div>
+              <div class="text-right min-w-0">
+                <div class="cell-main text-[12px] font-bold tabular whitespace-nowrap">${fmtRp(x.mv)}</div>
+                <div class="cell-sub text-[10.5px] muted tabular whitespace-nowrap">${fmtRp(x.cost)}</div>
+              </div>
+              <div class="text-right min-w-0">
+                <div class="cell-main text-[12px] font-bold tabular whitespace-nowrap ${cls(x.pl)}">${fmtRp(x.pl)}</div>
+                <div class="cell-sub text-[10.5px] font-bold tabular whitespace-nowrap ${cls(x.pl)}">${fmtPct(x.plp)}</div>
+              </div>
+            </div>
+            ${isOpen ? `
+              <div class="px-3 pb-3 pt-1">
+                <div class="card-2 rounded-xl p-3 space-y-2.5">
+                  <div class="grid grid-cols-3 gap-2 text-center">
+                    <div>
+                      <div class="text-[10px] muted uppercase font-semibold">Bobot</div>
+                      <div class="text-xs font-extrabold tabular mt-0.5">${x.weight.toFixed(1).replace('.', ',')}%</div>
+                    </div>
+                    <div>
+                      <div class="text-[10px] muted uppercase font-semibold">Est. Div/Thn</div>
+                      <div class="text-xs font-extrabold tabular up mt-0.5">${fmtRpShort(x.annualDiv)}</div>
+                    </div>
+                    <div>
+                      <div class="text-[10px] muted uppercase font-semibold">Yield on Cost</div>
+                      <div class="text-xs font-extrabold tabular mt-0.5" style="color: var(--cyan);">${x.yoc.toFixed(2).replace('.', ',')}%</div>
+                    </div>
+                  </div>
+                  <div class="flex items-center justify-between gap-2 pt-2 border-t" style="border-color: var(--border);">
+                    <label class="text-[11px] font-semibold muted whitespace-nowrap">Harga IDX:</label>
+                    <div class="flex items-center gap-1.5 flex-1 justify-end">
+                      <input type="number" data-inline-px="${esc(x.code)}" value="${Math.round(x.last)}" min="1"
+                        class="inp w-24 rounded-lg px-2.5 py-1.5 text-xs font-bold text-right tabular" />
+                      <button type="button" data-quick-tx="beli:${esc(x.code)}" class="up-pill text-[11px] font-bold px-2.5 py-1.5 rounded-lg">Beli</button>
+                      <button type="button" data-quick-tx="jual:${esc(x.code)}" class="dn-pill text-[11px] font-bold px-2.5 py-1.5 rounded-lg">Jual</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('') : `<div class="p-6 text-center text-xs muted">Tidak ada saham ditemukan. Ketuk <b>+ Transaksi</b> untuk menambah posisi.</div>`;
+
+      return `
+        <div class="flex items-center justify-between gap-2 mb-2.5 px-0.5">
+          <div class="flex items-center gap-2">
+            <h2 class="text-base font-extrabold">Holdings</h2>
+            <span class="text-[11px] font-bold px-2 py-0.5 rounded-lg card-2 tabular">${c.hold.length}</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-[10.5px] muted hidden sm:inline">IDR • Bobot modal</span>
+            <button type="button" id="openPriceModalBtn" class="chip-amber text-[11px] font-bold px-2.5 py-1 rounded-lg flex items-center gap-1">
+              <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+              Harga IDX
+            </button>
+          </div>
+        </div>
+
+        <!-- Search & Sort Controls -->
+        <div class="flex items-center gap-2 mb-3">
+          <div class="relative flex-1 min-w-0">
+            <svg class="w-4 h-4 muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <input type="text" id="searchInput" value="${esc(ui.search)}" placeholder="Cari saham..."
+              class="inp w-full rounded-xl pl-9 pr-3 py-2 text-xs font-medium" />
+          </div>
+          <select id="sortSelect" class="inp rounded-xl px-2.5 py-2 text-xs font-semibold w-28">
+            <option value="mv" ${ui.sortBy === 'mv' ? 'selected' : ''}>Nilai</option>
+            <option value="asset" ${ui.sortBy === 'asset' ? 'selected' : ''}>Asset</option>
+            <option value="pl" ${ui.sortBy === 'pl' ? 'selected' : ''}>P/L Rp</option>
+            <option value="plp" ${ui.sortBy === 'plp' ? 'selected' : ''}>P/L %</option>
+            <option value="weight" ${ui.sortBy === 'weight' ? 'selected' : ''}>Bobot</option>
+          </select>
+          <button type="button" id="sortDirBtn" class="card-2 rounded-xl p-2 shrink-0" aria-label="Urutan">
+            <svg class="w-4 h-4 transition-transform ${ui.sortDir === 'desc' ? 'rotate-180' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
+          </button>
+        </div>
+
+        <!-- Holdings Table Card -->
+        <div class="card rounded-2xl overflow-hidden">
+          <div class="hold-row-grid text-[10px] font-semibold muted border-b cursor-default" style="border-color: var(--border); background: var(--bg-card-2);">
+            <div>Saham<br/><span class="dim font-normal">Lot</span></div>
+            <div class="text-right">Harga<br/><span class="dim font-normal">Avg cost</span></div>
+            <div class="text-right">Nilai pasar<br/><span class="dim font-normal">Invested</span></div>
+            <div class="text-right">Potensi P/L<br/><span class="dim font-normal">P/L %</span></div>
+          </div>
+          <div>${listHtml}</div>
+        </div>
+        <p class="text-[10.5px] muted mt-2 px-1">Terakhir diperbarui: ${esc(S.pxAt || 'Manual')} &bull; Ketuk baris saham untuk edit harga atau beli/jual cepat.</p>
+      `;
+    }
+
+    function renderHoldingsDividen(c) {
+      const mx = Math.max(1, ...c.divMonths.map(x => x.sum));
+      return `
+        <div class="card rounded-2xl p-4 mb-3">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h2 class="text-sm font-extrabold">Jadwal Dividen 12 Bulan</h2>
+              <p class="text-[11px] muted">Diperbarui: ${esc(S.dhAt || 'Manual')}</p>
+            </div>
+            <span class="up-pill text-[11px] font-bold px-2.5 py-1 rounded-full tabular">${fmtRp(c.projDiv12 / 12)}/bln</span>
+          </div>
+          <div class="relative h-44 mb-3">
+            <canvas id="divBarChart"></canvas>
+          </div>
+          <div class="divide-y" style="border-color: var(--border);">
+            ${c.divMonths.map(m => `
+              <div class="py-2.5" style="border-color: var(--border);">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold">${m.label}</span>
+                  <span class="text-xs font-extrabold tabular ${m.sum ? 'up' : 'dim'}">${m.sum ? fmtRp(m.sum) : '-'}</span>
+                </div>
+                ${m.sum ? `
+                  <div class="w-full h-1.5 rounded-full mt-1.5 overflow-hidden" style="background: var(--bg-input);">
+                    <div class="h-full rounded-full" style="width:${(m.sum / mx) * 100}%; background: linear-gradient(90deg, var(--cyan), var(--up));"></div>
+                  </div>
+                  <div class="mt-1 space-y-0.5">
+                    ${m.items.map(i => `<div class="text-[11px] muted tabular flex justify-between"><span>${esc(i.code)} (${fmtRp(i.dps)}/lbr)</span><span>${fmtRp(i.a)}</span></div>`).join('')}
+                  </div>
+                ` : ''}
+              </div>
+            `).join('')}
+          </div>
+        </div>
+        <div class="card rounded-2xl p-4">
+          <h3 class="text-sm font-extrabold mb-2">Bulan Bagi Dividen per Saham</h3>
+          <div class="space-y-2.5">
+            ${c.hold.map(x => {
+              const ks = Object.keys(c.per[x.code] || {}).map(Number).sort((a, b) => a - b);
+              return `
+                <div class="card-2 rounded-xl p-3">
+                  <div class="flex items-center justify-between mb-1">
+                    <span class="text-xs font-extrabold">${esc(x.code)} <span class="muted font-medium">(${fmtNum(x.lots)} lot)</span></span>
+                    <span class="text-xs font-bold up tabular">${fmtRp(x.annualDiv)}/thn</span>
+                  </div>
+                  <div class="text-[11px] muted tabular">${ks.length ? ks.map(m => `${c.MN[m - 1]} (${fmtRp(c.per[x.code][m].dps)})`).join(' • ') : 'Belum ada riwayat dividen'}</div>
+                </div>
+              `;
+            }).join('') || '<div class="text-xs muted">Belum ada saham.</div>'}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderHoldingsMonitoring(c) {
+      return `
+        <div class="card rounded-2xl p-4">
+          <h2 class="text-sm font-extrabold mb-1">Monitoring Target Harga</h2>
+          <p class="text-[11px] muted mb-3">Atur target harga jual atau ambil untung tiap saham.</p>
+          <div class="space-y-2.5">
+            ${c.hold.map(x => {
+              const target = Number(S.targets[x.code]) || Math.round(x.last * 1.15);
+              const upside = x.last > 0 ? ((target - x.last) / x.last) * 100 : 0;
+              const progress = target > 0 ? Math.min(100, Math.max(0, (x.last / target) * 100)) : 0;
+              return `
+                <div class="card-2 rounded-xl p-3">
+                  <div class="flex items-center justify-between mb-2">
+                    <div class="flex items-center gap-2">
+                      ${logoBadge(x.code)}
+                      <div>
+                        <div class="text-xs font-extrabold">${esc(x.code)}</div>
+                        <div class="text-[11px] muted tabular">Sekarang ${fmtRp(x.last)}</div>
+                      </div>
+                    </div>
+                    <div class="text-right">
+                      <div class="text-[10px] muted uppercase font-semibold">Potensi Upside</div>
+                      <div class="text-xs font-extrabold tabular ${cls(upside)}">${fmtPct(upside)}</div>
+                    </div>
+                  </div>
+                  <div class="w-full h-1.5 rounded-full overflow-hidden mb-2" style="background: var(--bg-input);">
+                    <div class="h-full rounded-full" style="width:${progress}%; background: ${upside <= 0 ? 'var(--up)' : 'var(--amber)'};"></div>
+                  </div>
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-[11px] muted">Target Jual (Rp)</span>
+                    <input type="number" data-target-px="${esc(x.code)}" value="${target}" min="50"
+                      class="inp w-28 rounded-lg px-2.5 py-1 text-xs font-bold text-right tabular" />
+                  </div>
+                </div>
+              `;
+            }).join('') || '<div class="text-xs muted">Belum ada posisi saham.</div>'}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderHoldingsValuasi(c) {
+      return `
+        <div class="card rounded-2xl p-4">
+          <h2 class="text-sm font-extrabold mb-1">Catatan Valuasi Fundamental</h2>
+          <p class="text-[11px] muted mb-3">Isi manual rasio PER, PBV, dan ROE saat kamu melakukan riset saham.</p>
+          <div class="space-y-2.5">
+            ${c.hold.map(x => {
+              const m = S.metrics[x.code] || { pe: '', pbv: '', roe: '', sector: '' };
+              return `
+                <div class="card-2 rounded-xl p-3 space-y-2">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-extrabold">${esc(x.code)}</span>
+                    <input type="text" data-metric="${esc(x.code)}:sector" value="${esc(m.sector)}" placeholder="Sektor..."
+                      class="inp w-28 rounded-lg px-2 py-1 text-[11px] text-right" />
+                  </div>
+                  <div class="grid grid-cols-3 gap-2">
+                    <div>
+                      <label class="text-[10px] muted block mb-0.5">PER (x)</label>
+                      <input type="number" step="0.1" data-metric="${esc(x.code)}:pe" value="${esc(m.pe)}" placeholder="-"
+                        class="inp w-full rounded-lg px-2 py-1 text-xs tabular font-semibold" />
+                    </div>
+                    <div>
+                      <label class="text-[10px] muted block mb-0.5">PBV (x)</label>
+                      <input type="number" step="0.1" data-metric="${esc(x.code)}:pbv" value="${esc(m.pbv)}" placeholder="-"
+                        class="inp w-full rounded-lg px-2 py-1 text-xs tabular font-semibold" />
+                    </div>
+                    <div>
+                      <label class="text-[10px] muted block mb-0.5">ROE (%)</label>
+                      <input type="number" step="0.1" data-metric="${esc(x.code)}:roe" value="${esc(m.roe)}" placeholder="-"
+                        class="inp w-full rounded-lg px-2 py-1 text-xs tabular font-semibold" />
+                    </div>
+                  </div>
+                </div>
+              `;
+            }).join('') || '<div class="text-xs muted">Belum ada posisi saham.</div>'}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderRingkasan(c) {
+      const sorted = [...c.hold].sort((a, b) => b.plp - a.plp);
+      return `
+        <div class="kpi-grid mb-3">
+          <div class="kpi-cell">
+            <div class="text-[10px] font-bold uppercase tracking-wider muted">Total Keuntungan</div>
+            <div class="kpi-val mt-1 ${cls(c.pl + c.realized + c.totalDv)}">${fmtRp(c.pl + c.realized + c.totalDv)}</div>
+            <div class="text-[10px] muted mt-0.5">Potensi + Realized + Div</div>
+          </div>
+          <div class="kpi-cell">
+            <div class="text-[10px] font-bold uppercase tracking-wider muted">Realized P/L</div>
+            <div class="kpi-val mt-1 ${cls(c.realized)}">${fmtRp(c.realized)}</div>
+            <div class="text-[10px] muted mt-0.5">${c.sold.length} transaksi jual</div>
+          </div>
+          <div class="kpi-cell">
+            <div class="text-[10px] font-bold uppercase tracking-wider muted">Dividen Diterima</div>
+            <div class="kpi-val mt-1 up">${fmtRp(c.totalDv)}</div>
+            <div class="text-[10px] muted mt-0.5">Yield: ${c.inv ? ((c.totalDv / c.inv) * 100).toFixed(2).replace('.', ',') : '0,00'}%</div>
+          </div>
+          <div class="kpi-cell">
+            <div class="text-[10px] font-bold uppercase tracking-wider muted">Total Lot Aktif</div>
+            <div class="kpi-val mt-1">${fmtNum(c.lots)} lot</div>
+            <div class="text-[10px] muted mt-0.5">${c.hold.length} emiten IDX</div>
+          </div>
+        </div>
+
+        <div class="card rounded-2xl p-4 mb-3">
+          <h2 class="text-sm font-extrabold mb-3">Alokasi Portofolio (Modal)</h2>
+          <div class="relative h-52">
+            <canvas id="allocChart"></canvas>
+          </div>
+        </div>
+
+        <div class="card rounded-2xl p-4">
+          <h2 class="text-sm font-extrabold mb-2">Performa Tiap Posisi</h2>
+          <div class="space-y-2.5">
+            ${sorted.map(x => `
+              <div>
+                <div class="flex items-center justify-between text-xs mb-1">
+                  <span class="font-bold">${esc(x.code)} <span class="muted font-normal">(${x.weight.toFixed(1).replace('.', ',')}%)</span></span>
+                  <span class="font-bold tabular ${cls(x.pl)}">${fmtRp(x.pl)} (${fmtPct(x.plp)})</span>
+                </div>
+                <div class="w-full h-1.5 rounded-full overflow-hidden" style="background: var(--bg-input);">
+                  <div class="h-full rounded-full" style="width:${x.weight}%; background: var(--amber);"></div>
+                </div>
+              </div>
+            `).join('') || '<div class="text-xs muted">Belum ada posisi aktif.</div>'}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderPerforma(c) {
+      const m = {};
+      c.sold.forEach(s => {
+        const k = s.date.slice(0, 7);
+        m[k] = (m[k] || 0) + s.pl;
+      });
+      const ks = Object.keys(m).sort().slice(-12);
+      const wins = c.sold.filter(s => s.pl > 0).length;
+      const winRate = c.sold.length ? Math.round((wins / c.sold.length) * 100) : 0;
+
+      return `
+        <div class="kpi-grid mb-3">
+          <div class="kpi-cell">
+            <div class="text-[10px] font-bold uppercase tracking-wider muted">Realized P/L</div>
+            <div class="kpi-val mt-1 ${cls(c.realized)}">${fmtRp(c.realized)}</div>
+          </div>
+          <div class="kpi-cell">
+            <div class="text-[10px] font-bold uppercase tracking-wider muted">Win Rate</div>
+            <div class="kpi-val mt-1" style="color: var(--cyan);">${winRate}%</div>
+            <div class="text-[10px] muted mt-0.5">${wins} dari ${c.sold.length} jual</div>
+          </div>
+        </div>
+        <div class="card rounded-2xl p-4 mb-3">
+          <h2 class="text-sm font-extrabold mb-2">Profit/Loss Bulanan (Realized)</h2>
+          ${ks.length ? `<div class="relative h-52"><canvas id="perfChart"></canvas></div>` : `<div class="text-xs muted py-8 text-center">Belum ada transaksi jual tercatat. Gunakan <b>+ Transaksi → JUAL</b> untuk melihat grafik performa bulanan.</div>`}
+        </div>
+      `;
+    }
+
+    function renderWatchlist(c) {
+      return `
+        <div class="mb-3 px-0.5 flex items-center justify-between">
+          <div>
+            <h1 class="text-lg font-extrabold">Watchlist IDX</h1>
+            <p class="text-[11px] muted">Pantau calon saham incaran dan target harga masuk</p>
+          </div>
+        </div>
+        <div class="card rounded-2xl p-4 mb-3">
+          <form id="wlForm" class="flex gap-2">
+            <input type="text" id="wlCode" required maxlength="6" placeholder="Kode (BBCA)" class="inp rounded-xl px-3 py-2 text-xs uppercase font-bold w-28" />
+            <input type="number" id="wlTarget" required min="50" placeholder="Target Rp" class="inp rounded-xl px-3 py-2 text-xs tabular flex-1" />
+            <button type="submit" class="btn-amber rounded-xl px-3.5 py-2 text-xs font-extrabold shrink-0">Tambah</button>
+          </form>
+        </div>
+        <div class="card rounded-2xl divide-y" style="border-color: var(--border);">
+          ${(S.watchlist || []).map((w, idx) => `
+            <div class="p-3.5 flex items-center justify-between gap-2" style="border-color: var(--border);">
+              <div class="flex items-center gap-2.5 min-w-0">
+                ${logoBadge(w.code)}
+                <div class="min-w-0">
+                  <div class="text-sm font-extrabold">${esc(w.code)}</div>
+                  <div class="text-[11px] muted truncate">${esc(w.note || 'Target entry: ' + fmtRp(w.target))}</div>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <div class="text-right">
+                  <div class="text-xs font-extrabold tabular">${fmtRp(w.target)}</div>
+                  <div class="text-[10px] muted">Target</div>
+                </div>
+                <button type="button" data-quick-tx="beli:${esc(w.code)}" class="up-pill text-[11px] font-bold px-2.5 py-1.5 rounded-lg">Beli</button>
+                <button type="button" data-wl-del="${idx}" class="dn-pill text-[11px] font-bold px-2 py-1.5 rounded-lg">&times;</button>
+              </div>
+            </div>
+          `).join('') || '<div class="p-6 text-center text-xs muted">Watchlist masih kosong.</div>'}
+        </div>
+      `;
+    }
+
+    function renderRiwayat() {
+      let txs = [...S.tx].sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+      if (ui.histFilter !== 'semua') txs = txs.filter(x => x.type === ui.histFilter);
+
+      return `
+        <div class="mb-3 px-0.5">
+          <h1 class="text-lg font-extrabold">Riwayat Transaksi</h1>
+          <p class="text-[11px] muted">${S.tx.length} total catatan beli, jual &amp; dividen</p>
+        </div>
+        <div class="flex gap-1.5 mb-3 overflow-x-auto no-scroll">
+          ${['semua', 'beli', 'jual', 'dividen'].map(f => `
+            <button type="button" data-hist-filter="${f}" class="text-xs font-bold px-3.5 py-1.5 rounded-full capitalize ${ui.histFilter === f ? 'chip-amber' : 'card-2 muted'}">${f}</button>
+          `).join('')}
+        </div>
+        <div class="card rounded-2xl divide-y" style="border-color: var(--border);">
+          ${txs.map(x => `
+            <div class="p-3.5 flex items-center justify-between gap-2" style="border-color: var(--border);">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full uppercase ${x.type === 'beli' ? 'up-pill' : x.type === 'jual' ? 'dn-pill' : 'chip-amber'}">${x.type}</span>
+                  <span class="text-sm font-extrabold">${esc(x.code)}</span>
+                  <span class="text-[11px] muted tabular">${esc(x.date)}</span>
+                </div>
+                <div class="text-xs font-semibold tabular mt-1">
+                  ${x.type === 'dividen' ? fmtRp(x.amt) : `${fmtNum(x.lot)} lot @ ${fmtRp(x.price)}${x.fee ? ` <span class="muted font-normal">• fee ${fmtRp(x.fee)}</span>` : ''}`}
+                </div>
+                ${x.note ? `<div class="text-[11px] muted truncate mt-0.5">${esc(x.note)}</div>` : ''}
+              </div>
+              <button type="button" data-del-tx="${x.id}" class="text-[11px] font-bold px-2.5 py-1.5 rounded-lg shrink-0 ${ui.pendDel === x.id ? 'dn-pill' : 'card-2 muted'}">
+                ${ui.pendDel === x.id ? 'Yakin?' : 'Hapus'}
+              </button>
+            </div>
+          `).join('') || '<div class="p-6 text-center text-xs muted">Belum ada transaksi pada filter ini.</div>'}
+        </div>
+      `;
+    }
+
+    function renderMenu() {
+      return `
+        <div class="mb-3 px-0.5">
+          <h1 class="text-lg font-extrabold">Menu &amp; Pengaturan</h1>
+          <p class="text-[11px] muted">Kelola tema, backup data, dan harga saham IDX</p>
+        </div>
+        <div class="card rounded-2xl divide-y" style="border-color: var(--border);">
+          <div class="p-4 flex items-center justify-between" style="border-color: var(--border);">
+            <div>
+              <div class="text-sm font-bold">Tema Tampilan</div>
+              <div class="text-[11px] muted">Saat ini: ${ui.theme === 'dark' ? 'Midnight Terminal (Gelap)' : 'Navy Ledger (Terang)'}</div>
+            </div>
+            <button type="button" id="toggleThemeBtn" class="chip-amber text-xs font-bold px-3 py-1.5 rounded-xl">
+              ${ui.theme === 'dark' ? 'Mode Terang' : 'Mode Gelap'}
+            </button>
+          </div>
+          <div class="p-4 flex items-center justify-between" style="border-color: var(--border);">
+            <div>
+              <div class="text-sm font-bold">Update Harga IDX</div>
+              <div class="text-[11px] muted">Tempel daftar harga massal / edit cepat</div>
+            </div>
+            <button type="button" id="menuPriceBtn" class="card-2 text-xs font-bold px-3 py-1.5 rounded-xl">Buka</button>
+          </div>
+          <div class="p-4 flex items-center justify-between" style="border-color: var(--border);">
+            <div>
+              <div class="text-sm font-bold">Backup Data (JSON)</div>
+              <div class="text-[11px] muted">Unduh seluruh jurnal ke HP untuk keamanan</div>
+            </div>
+            <button type="button" id="exportJsonBtn" class="card-2 text-xs font-bold px-3 py-1.5 rounded-xl">Unduh</button>
+          </div>
+          <div class="p-4 flex items-center justify-between" style="border-color: var(--border);">
+            <div>
+              <div class="text-sm font-bold">Restore Backup (JSON)</div>
+              <div class="text-[11px] muted">Pulihkan jurnal dari file backup sebelumnya</div>
+            </div>
+            <label class="card-2 text-xs font-bold px-3 py-1.5 rounded-xl cursor-pointer">
+              Pilih File
+              <input type="file" id="importJsonInput" accept="application/json" class="hidden" />
+            </label>
+          </div>
+          <div class="p-4 flex items-center justify-between" style="border-color: var(--border);">
+            <div>
+              <div class="text-sm font-bold dn">Reset Data Contoh</div>
+              <div class="text-[11px] muted">Kembalikan ke portofolio BBRI, BMRI, ADRO</div>
+            </div>
+            <button type="button" id="resetSampleBtn" class="dn-pill text-xs font-bold px-3 py-1.5 rounded-xl">Reset</button>
+          </div>
+        </div>
+        <div class="card rounded-2xl p-4 mt-3 text-[11px] muted leading-relaxed">
+          <b style="color: var(--text);">Cara pasang di Android Chrome:</b><br/>
+          Setelah file ini dibuka lewat tautan <code>https://</code> (mis. GitHub Pages / Netlify Drop), ketuk ikon <b>titik tiga (&vellip;)</b> di kanan atas Chrome &rarr; <b>Tambahkan ke layar utama</b>. Semua transaksi otomatis tersimpan di penyimpanan perangkatmu.
+        </div>
+      `;
+    }
+
+    function getCssVar(name) {
+      return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    }
+
+    function initCharts(c) {
+      const allocEl = document.getElementById('allocChart');
+      if (allocEl && c.hold.length) {
+        const colors = ['#F5A623', '#38BDF8', '#34D399', '#A78BFA', '#FB7185', '#FACC15'];
+        charts.alloc = new Chart(allocEl.getContext('2d'), {
+          type: 'doughnut',
+          data: {
+            labels: c.hold.map(x => x.code),
+            datasets: [{
+              data: c.hold.map(x => x.cost),
+              backgroundColor: colors.slice(0, c.hold.length),
+              borderColor: getCssVar('--bg-card'),
+              borderWidth: 3
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '65%',
+            plugins: {
+              legend: {
+                position: 'bottom',
+                labels: { color: getCssVar('--text'), font: { family: 'Inter', size: 11, weight: '600' }, usePointStyle: true, padding: 12 }
+              },
+              tooltip: {
+                callbacks: { label: ctx => ` ${ctx.label}: ${fmtRp(ctx.parsed)} (${c.inv ? ((ctx.parsed / c.inv) * 100).toFixed(1) : 0}%)` }
+              }
+            }
+          }
+        });
+      }
+
+      const divEl = document.getElementById('divBarChart');
+      if (divEl) {
+        charts.divBar = new Chart(divEl.getContext('2d'), {
+          type: 'bar',
+          data: {
+            labels: c.divMonths.map(m => m.label.slice(0, 3)),
+            datasets: [{
+              data: c.divMonths.map(m => m.sum),
+              backgroundColor: c.divMonths.map(m => m.sum > 0 ? getCssVar('--up') : getCssVar('--border')),
+              borderRadius: 6
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: false },
+              tooltip: { callbacks: { label: ctx => ` ${fmtRp(ctx.parsed.y)}` } }
+            },
+            scales: {
+              x: { grid: { display: false }, ticks: { color: getCssVar('--text-muted'), font: { size: 10 } } },
+              y: { grid: { color: getCssVar('--border') }, ticks: { color: getCssVar('--text-muted'), font: { size: 10 }, callback: v => v >= 1000 ? Math.round(v / 1000) + 'rb' : v } }
+            }
+          }
+        });
+      }
+
+      const perfEl = document.getElementById('perfChart');
+      if (perfEl) {
+        const m = {};
+        c.sold.forEach(s => { const k = s.date.slice(0, 7); m[k] = (m[k] || 0) + s.pl; });
+        const ks = Object.keys(m).sort().slice(-12);
+        charts.perf = new Chart(perfEl.getContext('2d'), {
+          type: 'bar',
+          data: {
+            labels: ks.map(k => `${k.slice(5)}/${k.slice(2, 4)}`),
+            datasets: [{
+              data: ks.map(k => m[k]),
+              backgroundColor: ks.map(k => m[k] >= 0 ? getCssVar('--up') : getCssVar('--dn')),
+              borderRadius: 6
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => ` ${fmtRp(ctx.parsed.y)}` } } },
+            scales: {
+              x: { grid: { display: false }, ticks: { color: getCssVar('--text-muted'), font: { size: 10 } } },
+              y: { grid: { color: getCssVar('--border') }, ticks: { color: getCssVar('--text-muted'), font: { size: 10 }, callback: v => Math.round(v / 1000) + 'rb' } }
+            }
+          }
+        });
+      }
+    }
+
+    function render() {
+      destroyCharts();
+      const c = calc();
+      let html = '';
+
+      if (ui.nav === 'dashboard') {
+        html = `
+          <div class="mb-3 px-0.5 flex items-center justify-between">
+            <div>
+              <h1 class="text-lg font-extrabold">Jurnal Trading Saham</h1>
+              <p class="text-[11px] muted">Ringkasan Portofolio IDX</p>
+            </div>
+            <button type="button" data-nav="portofolio" class="chip-amber text-xs font-bold px-3 py-1.5 rounded-xl">Lihat Holdings</button>
+          </div>
+          ${renderRingkasan(c)}
+        `;
+      } else if (ui.nav === 'portofolio') {
+        html += renderTopTabs();
+        if (ui.topTab === 'Holdings') {
+          html += renderSubTabs();
+          html += renderKpi2x2(c);
+          if (ui.subTab === 'Posisi') html += renderHoldingsPosisi(c);
+          else if (ui.subTab === 'Dividen') html += renderHoldingsDividen(c);
+          else if (ui.subTab === 'Monitoring') html += renderHoldingsMonitoring(c);
+          else if (ui.subTab === 'Valuasi') html += renderHoldingsValuasi(c);
+        } else if (ui.topTab === 'Ringkasan') {
+          html += renderRingkasan(c);
+        } else if (ui.topTab === 'Performa') {
+          html += renderPerforma(c);
+        }
+      } else if (ui.nav === 'watchlist') {
+        html = renderWatchlist(c);
+      } else if (ui.nav === 'riwayat') {
+        html = renderRiwayat();
+      } else if (ui.nav === 'menu') {
+        html = renderMenu();
+      }
+
+      document.getElementById('app').innerHTML = html;
+
+      document.querySelectorAll('#bottomNav .nav-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.nav === ui.nav);
+      });
+
+      bindDynamicEvents();
+      initCharts(c);
+    }
+
+    function openTxModal(type = 'beli', code = '') {
+      ui.txType = type;
+      document.getElementById('txDate').value = new Date().toISOString().slice(0, 10);
+      document.getElementById('txCode').value = code;
+      document.getElementById('txLot').value = '';
+      document.getElementById('txPrice').value = code && S.px[code] ? S.px[code] : '';
+      document.getElementById('txFee').value = '';
+      document.getElementById('txAmt').value = '';
+      document.getElementById('txNote').value = '';
+      document.getElementById('txErr').classList.add('hidden');
+      syncTxTypeUI();
+      updateTxEst();
+      const m = document.getElementById('txModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function closeTxModal() {
+      const m = document.getElementById('txModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function syncTxTypeUI() {
+      document.querySelectorAll('#txTypeSeg button').forEach(btn => {
+        const active = btn.dataset.txType === ui.txType;
+        if (active && ui.txType === 'beli') {
+          btn.style.background = 'var(--up-bg)'; btn.style.color = 'var(--up)'; btn.style.borderColor = 'var(--up)';
+        } else if (active && ui.txType === 'jual') {
+          btn.style.background = 'var(--dn-bg)'; btn.style.color = 'var(--dn)'; btn.style.borderColor = 'var(--dn)';
+        } else if (active && ui.txType === 'dividen') {
+          btn.style.background = 'var(--amber-bg)'; btn.style.color = 'var(--amber)'; btn.style.borderColor = 'var(--amber)';
+        } else {
+          btn.style.background = 'var(--bg-input)'; btn.style.color = 'var(--text-muted)'; btn.style.borderColor = 'var(--border-soft)';
+        }
+      });
+      document.getElementById('txTradeFields').classList.toggle('hidden', ui.txType === 'dividen');
+      document.getElementById('txDivField').classList.toggle('hidden', ui.txType !== 'dividen');
+    }
+
+    function updateTxEst() {
+      const estEl = document.getElementById('txEst');
+      if (ui.txType === 'dividen') {
+        const amt = parseFloat(document.getElementById('txAmt').value) || 0;
+        estEl.textContent = `Total dividen: ${fmtRp(amt)}`;
+      } else {
+        const lot = parseFloat(document.getElementById('txLot').value) || 0;
+        const price = parseFloat(document.getElementById('txPrice').value) || 0;
+        const fee = parseFloat(document.getElementById('txFee').value) || 0;
+        const gross = lot * 100 * price;
+        const net = ui.txType === 'beli' ? gross + fee : Math.max(0, gross - fee);
+        estEl.textContent = `Estimasi nilai bersih: ${fmtRp(net)}`;
+      }
+    }
+
+    function openPriceModal() {
+      const codes = calc().hold.map(h => h.code);
+      document.getElementById('bulkPriceInput').value = codes.map(k => `${k} ${Math.round(S.px[k] || 0)}`).join('\n');
+      document.getElementById('priceModalInfo').textContent = '';
+      const m = document.getElementById('priceModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function bindDynamicEvents() {
+      document.querySelectorAll('[data-top-tab]').forEach(btn => {
+        btn.addEventListener('click', () => { ui.nav = 'portofolio'; ui.topTab = btn.dataset.topTab; render(); });
+      });
+      document.querySelectorAll('[data-sub-tab]').forEach(btn => {
+        btn.addEventListener('click', () => { ui.nav = 'portofolio'; ui.topTab = 'Holdings'; ui.subTab = btn.dataset.subTab; render(); });
+      });
+      document.querySelectorAll('[data-nav]').forEach(btn => {
+        if (btn.closest('#bottomNav')) return;
+        btn.addEventListener('click', () => { ui.nav = btn.dataset.nav; render(); });
+      });
+      document.querySelectorAll('[data-expand]').forEach(el => {
+        el.addEventListener('click', () => {
+          const code = el.dataset.expand;
+          ui.expanded = ui.expanded === code ? null : code;
+          render();
+        });
+      });
+      document.querySelectorAll('[data-inline-px]').forEach(inp => {
+        inp.addEventListener('click', e => e.stopPropagation());
+        inp.addEventListener('change', e => {
+          const code = e.target.dataset.inlinePx;
+          const v = parseFloat(e.target.value);
+          if (v > 0) {
+            S.px[code] = v;
+            S.pxAt = new Date().toLocaleString('id-ID') + ' (manual)';
+            save();
+            render();
+            toast(`Harga ${code} diperbarui`);
+          }
+        });
+      });
+      document.querySelectorAll('[data-quick-tx]').forEach(btn => {
+        btn.addEventListener('click', e => {
+          e.stopPropagation();
+          const [t, code] = btn.dataset.quickTx.split(':');
+          openTxModal(t, code);
+        });
+      });
+
+      const searchEl = document.getElementById('searchInput');
+      if (searchEl) {
+        searchEl.addEventListener('input', e => {
+          ui.search = e.target.value;
+          const pos = e.target.selectionStart;
+          render();
+          const next = document.getElementById('searchInput');
+          if (next) { next.focus(); next.setSelectionRange(pos, pos); }
+        });
+      }
+      const sortEl = document.getElementById('sortSelect');
+      if (sortEl) sortEl.addEventListener('change', e => { ui.sortBy = e.target.value; render(); });
+      const sortDirBtn = document.getElementById('sortDirBtn');
+      if (sortDirBtn) sortDirBtn.addEventListener('click', () => { ui.sortDir = ui.sortDir === 'asc' ? 'desc' : 'asc'; render(); });
+
+      const openPxBtn = document.getElementById('openPriceModalBtn');
+      if (openPxBtn) openPxBtn.addEventListener('click', openPriceModal);
+      const menuPxBtn = document.getElementById('menuPriceBtn');
+      if (menuPxBtn) menuPxBtn.addEventListener('click', openPriceModal);
+
+      document.querySelectorAll('[data-target-px]').forEach(inp => {
+        inp.addEventListener('change', e => {
+          S.targets[e.target.dataset.targetPx] = Math.max(50, parseFloat(e.target.value) || 0);
+          save();
+          render();
+        });
+      });
+      document.querySelectorAll('[data-metric]').forEach(inp => {
+        inp.addEventListener('change', e => {
+          const [code, field] = e.target.dataset.metric.split(':');
+          S.metrics[code] = S.metrics[code] || {};
+          S.metrics[code][field] = e.target.value;
+          save();
+        });
+      });
+
+      const wlForm = document.getElementById('wlForm');
+      if (wlForm) {
+        wlForm.addEventListener('submit', e => {
+          e.preventDefault();
+          const code = document.getElementById('wlCode').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+          const target = Math.max(50, parseFloat(document.getElementById('wlTarget').value) || 0);
+          if (!code) return;
+          S.watchlist = S.watchlist || [];
+          S.watchlist.unshift({ code, target, note: '' });
+          save();
+          render();
+          toast(`${code} ditambahkan ke watchlist`);
+        });
+      }
+      document.querySelectorAll('[data-wl-del]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          S.watchlist.splice(parseInt(btn.dataset.wlDel, 10), 1);
+          save();
+          render();
+        });
+      });
+
+      document.querySelectorAll('[data-hist-filter]').forEach(btn => {
+        btn.addEventListener('click', () => { ui.histFilter = btn.dataset.histFilter; render(); });
+      });
+      document.querySelectorAll('[data-del-tx]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = parseInt(btn.dataset.delTx, 10);
+          if (ui.pendDel === id) {
+            S.tx = S.tx.filter(x => x.id !== id);
+            ui.pendDel = null;
+            save();
+            toast('Transaksi dihapus');
+          } else {
+            ui.pendDel = id;
+          }
+          render();
+        });
+      });
+
+      const themeBtn = document.getElementById('toggleThemeBtn');
+      if (themeBtn) themeBtn.addEventListener('click', () => { applyTheme(ui.theme === 'dark' ? 'light' : 'dark'); render(); });
+
+      const expBtn = document.getElementById('exportJsonBtn');
+      if (expBtn) {
+        expBtn.addEventListener('click', () => {
+          const blob = new Blob([JSON.stringify(S, null, 2)], { type: 'application/json' });
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = `jurnal-saham-backup-${new Date().toISOString().slice(0, 10)}.json`;
+          a.click();
+          toast('Backup JSON diunduh');
+        });
+      }
+      const impInp = document.getElementById('importJsonInput');
+      if (impInp) {
+        impInp.addEventListener('change', e => {
+          const file = e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = ev => {
+            try {
+              const data = JSON.parse(ev.target.result);
+              if (!data || !Array.isArray(data.tx)) throw new Error('Format salah');
+              S = { ...JSON.parse(JSON.stringify(DEFAULT_STATE)), ...data };
+              save();
+              render();
+              toast('Backup berhasil dipulihkan');
+            } catch (err) {
+              toast('File JSON tidak valid');
+            }
+          };
+          reader.readAsText(file);
+        });
+      }
+      const resetBtn = document.getElementById('resetSampleBtn');
+      if (resetBtn) {
+        resetBtn.addEventListener('click', () => {
+          S = JSON.parse(JSON.stringify(DEFAULT_STATE));
+          save();
+          render();
+          toast('Data dikembalikan ke contoh awal');
+        });
+      }
+    }
+
+    // Static listeners
+    document.querySelectorAll('#bottomNav .nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => { ui.nav = btn.dataset.nav; render(); });
+    });
+    document.getElementById('fabBtn').addEventListener('click', () => openTxModal('beli'));
+    document.getElementById('closeTxModal').addEventListener('click', closeTxModal);
+    document.getElementById('cancelTxBtn').addEventListener('click', closeTxModal);
+    document.getElementById('txModal').addEventListener('click', e => { if (e.target.id === 'txModal') closeTxModal(); });
+
+    document.querySelectorAll('#txTypeSeg button').forEach(btn => {
+      btn.addEventListener('click', () => { ui.txType = btn.dataset.txType; syncTxTypeUI(); updateTxEst(); });
+    });
+    ['txLot', 'txPrice', 'txFee', 'txAmt'].forEach(id => {
+      document.getElementById(id).addEventListener('input', updateTxEst);
+    });
+
+    document.getElementById('txForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const err = document.getElementById('txErr');
+      err.classList.add('hidden');
+      const date = document.getElementById('txDate').value;
+      const code = document.getElementById('txCode').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+      const note = document.getElementById('txNote').value.trim();
+      if (!date || !code) { err.textContent = 'Isi tanggal dan kode saham.'; err.classList.remove('hidden'); return; }
+
+      const tx = { id: Date.now(), date, type: ui.txType, code, note };
+      if (ui.txType === 'dividen') {
+        tx.amt = parseFloat(document.getElementById('txAmt').value);
+        if (!(tx.amt > 0)) { err.textContent = 'Masukkan nominal dividen.'; err.classList.remove('hidden'); return; }
+      } else {
+        tx.lot = parseFloat(document.getElementById('txLot').value);
+        tx.price = parseFloat(document.getElementById('txPrice').value);
+        tx.fee = parseFloat(document.getElementById('txFee').value) || 0;
+        if (!(tx.lot > 0) || !(tx.price > 0)) { err.textContent = 'Masukkan jumlah lot dan harga.'; err.classList.remove('hidden'); return; }
+        if (ui.txType === 'jual') {
+          const p = calc().pos[code];
+          if (!p || p.sh < tx.lot * 100) {
+            err.textContent = `Lot jual melebihi kepemilikan (${p ? p.sh / 100 : 0} lot).`;
+            err.classList.remove('hidden');
+            return;
+          }
+        }
+        if (ui.txType === 'beli' && !S.px[code]) S.px[code] = tx.price;
+      }
+
+      S.tx.push(tx);
+      save();
+      closeTxModal();
+      render();
+      toast(`Transaksi ${ui.txType.toUpperCase()} ${code} disimpan`);
+    });
+
+    // Bulk Price Modal Listeners
+    document.getElementById('closePriceModal').addEventListener('click', () => {
+      document.getElementById('priceModal').classList.add('hidden');
+      document.getElementById('priceModal').classList.remove('flex');
+    });
+    document.getElementById('priceModal').addEventListener('click', e => {
+      if (e.target.id === 'priceModal') {
+        e.target.classList.add('hidden');
+        e.target.classList.remove('flex');
+      }
+    });
+    document.getElementById('applyBulkPriceBtn').addEventListener('click', () => {
+      const lines = document.getElementById('bulkPriceInput').value.split('\n');
+      let updated = 0;
+      lines.forEach(line => {
+        const m = line.trim().toUpperCase().match(/^([A-Z0-9]{3,6})\s*[:=,\s]\s*([0-9.,]+)$/);
+        if (m) {
+          const val = parseFloat(m[2].replace(/\./g, '').replace(',', '.'));
+          if (val > 0) { S.px[m[1]] = val; updated++; }
+        }
+      });
+      if (updated > 0) {
+        S.pxAt = new Date().toLocaleString('id-ID') + ` (${updated} saham, manual)`;
+        save();
+        render();
+        document.getElementById('priceModal').classList.add('hidden');
+        document.getElementById('priceModal').classList.remove('flex');
+        toast(`${updated} harga saham diperbarui`);
+      } else {
+        document.getElementById('priceModalInfo').textContent = 'Format contoh: BBRI 2870 (satu saham per baris).';
+      }
+    });
+    document.getElementById('autoFetchIdxBtn').addEventListener('click', async () => {
+      const info = document.getElementById('priceModalInfo');
+      const codes = calc().hold.map(h => h.code);
+      if (!codes.length) return;
+      info.textContent = 'Mencoba mengambil harga otomatis...';
+      try {
+        const sample = await (typeof claude !== 'undefined' && claude.use ? claude.use('sample') : null);
+        if (!sample) {
+          info.textContent = 'Pengambilan otomatis hanya aktif saat dibuka di Claude. Di Chrome mandiri, silakan tempel harga di atas atau edit langsung di baris saham.';
+          return;
+        }
+        const r = await sample.json('Cari harga penutupan terakhir saham-saham IDX: ' + codes.join(', ') + '. Jawab HANYA JSON {"KODE":angka}.', { webSearch: true, modelTier: 'quick' });
+        let n = 0;
+        for (const k of codes) { const v = Number(r && r[k]); if (v > 0) { S.px[k] = v; n++; } }
+        S.pxAt = new Date().toLocaleString('id-ID') + ` (${n}/${codes.length} saham, otomatis)`;
+        save();
+        render();
+        info.textContent = `Berhasil memperbarui ${n} dari ${codes.length} saham.`;
+      } catch (e) {
+        info.textContent = 'Gagal mengambil otomatis. Silakan perbarui manual di kolom di atas.';
+      }
+    });
+
+    // Init
+    render();
+  </script>
+</body>
+</html>
