@@ -2256,10 +2256,11 @@
       return addedCount;
     }
 
-    // Bersihkan HANYA dividen otomatis yang dobel/salah bulan (tidak pernah sentuh transaksi beli/jual/manual!)
+    // Bersihkan dividen ganda (sama bulan, atau sama nominal dalam < 55 hari / sisa geser April-Mei-Jun-Sep)
+    // Tidak pernah menyentuh transaksi beli atau jual!
     function cleanDuplicateAutoDividends() {
       if (!Array.isArray(S.tx)) return 0;
-      const isAutoDiv = (t) => t && t.type === 'dividen' && (t.auto === true || String(t.note || '').toLowerCase().includes('otomatis'));
+      const isDiv = (t) => t && t.type === 'dividen';
       const knownYmByCode = {};
       Object.keys(KNOWN_DIVS).forEach(code => {
         knownYmByCode[code] = new Set(
@@ -2267,56 +2268,46 @@
         );
       });
 
-      const keptAutoKeys = new Set();
-      const keptAutoByCode = {};
-      let removed = 0;
-
-      // Urutkan sementara agar entri yang cocok jadwal resmi KNOWN_DIVS diprioritaskan disimpan
-      const ordered = [...S.tx].sort((a, b) => {
-        const aIsAuto = isAutoDiv(a), bIsAuto = isAutoDiv(b);
-        if (aIsAuto && bIsAuto && a.code === b.code) {
+      // Prioritaskan entri yang bulannya cocok dengan jadwal resmi KNOWN_DIVS (Mei, Okt, Des, Jan)
+      const divRows = S.tx.filter(isDiv).sort((a, b) => {
+        if (a.code === b.code) {
           const kset = knownYmByCode[a.code];
           if (kset) {
             const aMatch = kset.has((a.date || '').slice(0, 7)) ? 1 : 0;
             const bMatch = kset.has((b.date || '').slice(0, 7)) ? 1 : 0;
             if (aMatch !== bMatch) return bMatch - aMatch;
           }
-          return (b.date || '').localeCompare(a.date || '');
         }
-        return 0;
+        return (b.date || '').localeCompare(a.date || '') || (b.id || 0) - (a.id || 0);
       });
 
-      const keepIds = new Set();
-      for (const t of ordered) {
-        if (!isAutoDiv(t)) {
-          keepIds.add(t.id);
-          continue;
-        }
-        const ym = (t.date || '').slice(0, 7);
-        const key = `${t.code}|${ym}`;
-        const kset = knownYmByCode[t.code];
+      const keptByCode = {};
+      const keepIds = new Set(S.tx.filter(t => !isDiv(t)).map(t => t.id));
+      let removed = 0;
 
-        // 1. Jika saham ada di KNOWN_DIVS & bulan auto-dividen tidak ada di jadwal resmi -> buang sisa jadwal lama
-        if (kset && ym && !kset.has(ym)) {
-          removed++;
-          continue;
-        }
-        // 2. Duplikat persis (saham & bulan sama)
-        if (keptAutoKeys.has(key)) {
-          removed++;
-          continue;
-        }
-        // 3. Duplikat berdekatan (< 45 hari untuk saham yang sama)
+      for (const t of divRows) {
+        const code = String(t.code || '').toUpperCase();
+        const ym = (t.date || '').slice(0, 7);
+        const amt = Math.round(Number(t.amt) || 0);
         const tMs = Date.parse((t.date || '') + 'T00:00:00Z') || 0;
-        const prevList = keptAutoByCode[t.code] || [];
-        const nearDup = tMs && prevList.some(pMs => pMs && Math.abs(tMs - pMs) < 45 * 86400000);
-        if (nearDup) {
+        const prevList = keptByCode[code] || [];
+
+        const isDup = prevList.some(p => {
+          // 1. Sama kode saham + sama bulan YYYY-MM
+          if (ym && p.ym === ym) return true;
+          // 2. Sama kode saham + nominal sama persis dalam < 55 hari (mis. Apr vs Mei, Mei vs Jun, Sep vs Okt)
+          if (amt > 0 && p.amt === amt && tMs && p.ms && Math.abs(tMs - p.ms) < 55 * 86400000) return true;
+          // 3. Sama kode saham + berdekatan < 40 hari
+          if (tMs && p.ms && Math.abs(tMs - p.ms) < 40 * 86400000) return true;
+          return false;
+        });
+
+        if (isDup) {
           removed++;
           continue;
         }
-        keptAutoKeys.add(key);
-        if (!keptAutoByCode[t.code]) keptAutoByCode[t.code] = [];
-        keptAutoByCode[t.code].push(tMs);
+        if (!keptByCode[code]) keptByCode[code] = [];
+        keptByCode[code].push({ ym, amt, ms: tMs });
         keepIds.add(t.id);
       }
 
