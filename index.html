@@ -565,6 +565,7 @@
     const THEME_KEY = 'jurnal-saham-pro-theme';
 
     const DEFAULT_STATE = {
+      _isDefaultSample: true,
       tx: [
         { id: 1700000000001, date: '2026-01-15', type: 'beli', code: 'BBRI', lot: 13, price: 2347, fee: 900, note: 'Portofolio awal' },
         { id: 1700000000002, date: '2026-02-10', type: 'beli', code: 'BMRI', lot: 2, price: 3000, fee: 0, note: 'Portofolio awal' },
@@ -602,21 +603,24 @@
       }
     };
 
-    // Jadwal dividen terverifikasi (fallback instan jika Yahoo proxy sedang lambat/offline)
+    // Jadwal dividen terverifikasi IDX (exact cumDate, exDate, payDate)
     const KNOWN_DIVS = {
       BBRI: [
         { y: 2027, m: 1, dps: 140, payDate: '2027-01-15' },
-        { y: 2026, m: 5, dps: 209, payDate: '2026-05-08' }
+        { y: 2026, m: 5, dps: 209, cumDate: '2026-04-20', exDate: '2026-04-21', payDate: '2026-05-08' }
       ],
       BMRI: [
         { y: 2027, m: 1, dps: 129, payDate: '2027-01-15' },
-        { y: 2026, m: 5, dps: 376.96, payDate: '2026-05-25' },
+        { y: 2026, m: 5, dps: 376.96, cumDate: '2026-05-08', exDate: '2026-05-11', payDate: '2026-05-25' },
         { y: 2026, m: 10, dps: 66, payDate: '2026-10-02' }
       ],
       ADRO: [
-        { y: 2026, m: 1, dps: 145.14, payDate: '2026-01-15' },
-        { y: 2026, m: 5, dps: 117, payDate: '2026-05-15' },
-        { y: 2026, m: 12, dps: 223.52, payDate: '2026-12-17' }
+        { y: 2026, m: 1, dps: 145.14, cumDate: '2025-12-29', exDate: '2025-12-30', payDate: '2026-01-15' },
+        { y: 2026, m: 5, dps: 118.26, cumDate: '2026-04-27', exDate: '2026-04-28', payDate: '2026-05-08' },
+        { y: 2026, m: 12, dps: 223.52, cumDate: '2026-12-08', exDate: '2026-12-09', payDate: '2026-12-17' }
+      ],
+      AADI: [
+        { y: 2026, m: 12, dps: 1182.74, cumDate: '2026-12-03', exDate: '2026-12-04', payDate: '2026-12-11' }
       ],
       ASII: [
         { y: 2026, m: 5, dps: 292, payDate: '2026-05-25' },
@@ -644,6 +648,7 @@
       const raw = JSON.parse(localStorage.getItem(LS_KEY) || localStorage.getItem('jurnal-saham-pro-v3') || localStorage.getItem('jurnal-saham-pro-v2') || 'null');
       if (raw && Array.isArray(raw.tx)) {
         S = { ...JSON.parse(JSON.stringify(DEFAULT_STATE)), ...raw };
+        if (raw._isDefaultSample !== true) S._isDefaultSample = false;
       }
       // Otomatis isi jadwal dividen terverifikasi untuk saham yang belum punya data di S.dh
       S.dh = S.dh || {};
@@ -717,6 +722,7 @@
 
     async function cloudPush(showToastMsg = false) {
       if (cloudBusy) return;
+      if (S._isDefaultSample === true && !showToastMsg) return;
       cloudBusy = true;
       cloudStatus = 'Menyimpan ke cloud...';
       updateCloudBadge();
@@ -785,8 +791,8 @@
             mergedMap.set(tx.id, tx);
           }
         };
-        const localTxArr = Array.isArray(S.tx) ? S.tx : [];
-        const remoteTxArr = Array.isArray(remote.tx) ? remote.tx : [];
+        const localTxArr = (S._isDefaultSample === true && remote._isDefaultSample !== true) ? [] : (Array.isArray(S.tx) ? S.tx : []);
+        const remoteTxArr = (remote._isDefaultSample === true && S._isDefaultSample !== true) ? [] : (Array.isArray(remote.tx) ? remote.tx : []);
         if (remoteTs >= localTs) {
           localTxArr.forEach(t => addTx(t, false));
           remoteTxArr.forEach(t => addTx(t, true));
@@ -813,7 +819,7 @@
             px: basePx,
             prevPx: basePrevPx,
             _deletedTxIds: Array.from(deletedSet),
-            _restoredAadiAsii: Boolean(S._restoredAadiAsii || remote._restoredAadiAsii),
+            _isDefaultSample: Boolean(S._isDefaultSample && remote._isDefaultSample),
             _updatedAt: Math.max(localTs, remoteTs)
           };
           S.dh = S.dh || {};
@@ -1357,7 +1363,13 @@
               <h2 class="text-sm font-extrabold">Dividen Diterima</h2>
               <p class="text-[11px] muted tabular">${hasDivRecvFilter ? `Hasil filter: <b class="up">${fmtRp(filteredDivTotal)}</b> &bull; ${filteredDivs.length}x cair` : `Total: <b class="up">${fmtRp(c.totalDv)}</b> &bull; Yield on cost: ${yocRecv}%`}</p>
             </div>
-            <button type="button" data-quick-tx="dividen:" class="chip-amber text-[11px] font-bold px-2.5 py-1 rounded-lg">+ Catat</button>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" id="updateDivRecvBtn" class="card-2 text-[11px] font-bold px-2.5 py-1 rounded-lg flex items-center gap-1" style="color: var(--amber); border: 1px solid rgba(245,166,35,0.45);">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+                <span>Update Dividen</span>
+              </button>
+              <button type="button" data-quick-tx="dividen:" class="chip-amber text-[11px] font-bold px-2.5 py-1 rounded-lg">+ Catat</button>
+            </div>
           </div>
           ${c.divs.length ? `
             <div class="flex items-center gap-2 mb-2.5">
@@ -2249,7 +2261,13 @@
         return sh;
       };
 
+      // Pastikan jadwal resmi KNOWN_DIVS selalu sinkron (termasuk AADI & exact cumDate ADRO/BBRI/BMRI)
+      Object.keys(KNOWN_DIVS).forEach(code => {
+        S.dh[code] = KNOWN_DIVS[code].map(x => ({ ...x }));
+      });
+
       let addedCount = 0;
+      let changedCount = 0;
       const codes = [...new Set(sortedTx.filter(t => t.type === 'beli').map(t => t.code))];
       const fallbackCumFromPay = (payStr) => {
         const d = new Date(payStr + 'T00:00:00Z');
@@ -2259,6 +2277,9 @@
         return d.toISOString().slice(0, 10);
       };
       const allCodes = [...new Set([...codes, ...S.tx.map(t => t.code).filter(Boolean)])];
+
+      const validAutoKeys = new Set();
+      const autoKeyToExpected = {};
 
       allCodes.forEach(code => {
         const list = Array.isArray(S.dh[code]) ? S.dh[code] : [];
@@ -2279,36 +2300,77 @@
           if (!cumDate) cumDate = fallbackCumFromPay(payDate);
 
           const key = `${code}|${ym}`;
-          if (S.autoDivDone.includes(key)) return;
-          const alreadyExists = S.tx.some(t => t.type === 'dividen' && t.code === code && t.date && t.date.slice(0, 7) === ym);
-          if (alreadyExists) {
-            S.autoDivDone.push(key);
-            return;
-          }
-
           // Hitung lot pada penutupan CUM DATE (t.date <= cumDate) -> dijual di ex-date tetap dapat dividen!
           const sh = sharesAtDate(code, cumDate);
           if (sh <= 0) return;
 
           const amt = Math.round(item.dps * sh);
           if (amt > 0) {
-            S.tx.push({
-              id: Date.now() + Math.floor(Math.random() * 10000) + addedCount,
-              date: payDate,
-              type: 'dividen',
+            validAutoKeys.add(key);
+            autoKeyToExpected[key] = {
               code,
+              payDate,
+              cumDate,
               amt,
-              auto: true,
               note: `Dividen otomatis (cum ${cumDate} • ${Math.round(sh / 100)} lot × Rp ${item.dps})`
-            });
-            S.autoDivDone.push(key);
-            addedCount++;
+            };
           }
         });
       });
 
+      // 1) Evaluasi ulang & hapus dividen otomatis yang sudah TIDAK berhak (mis. tanggal beli diubah melewati cum date)
+      const nextTx = [];
+      const seenManualKeys = new Set();
+      const seenAutoKeys = new Set();
+      S.tx.forEach(t => {
+        if (t.type !== 'dividen') {
+          nextTx.push(t);
+          return;
+        }
+        const ym = (t.date || '').slice(0, 7);
+        const key = `${t.code}|${ym}`;
+        if (t.auto) {
+          if (!validAutoKeys.has(key)) {
+            changedCount++;
+            return; // Tidak berhak lagi pada cumDate -> hapus otomatis
+          }
+          const exp = autoKeyToExpected[key];
+          seenAutoKeys.add(key);
+          if (t.amt !== exp.amt || t.date !== exp.payDate || t.note !== exp.note) {
+            nextTx.push({ ...t, date: exp.payDate, amt: exp.amt, note: exp.note });
+            changedCount++;
+          } else {
+            nextTx.push(t);
+          }
+        } else {
+          seenManualKeys.add(key);
+          nextTx.push(t);
+        }
+      });
+
+      // 2) Tambahkan dividen otomatis yang berhak & belum tercatat (mis. AADI / ADRO Des 2026)
+      validAutoKeys.forEach(key => {
+        if (seenAutoKeys.has(key) || seenManualKeys.has(key)) return;
+        const exp = autoKeyToExpected[key];
+        nextTx.push({
+          id: Date.now() + Math.floor(Math.random() * 10000) + addedCount,
+          date: exp.payDate,
+          type: 'dividen',
+          code: exp.code,
+          amt: exp.amt,
+          auto: true,
+          note: exp.note
+        });
+        addedCount++;
+      });
+
+      if (addedCount > 0 || changedCount > 0) {
+        S.tx = nextTx;
+      }
+      S.autoDivDone = Array.from(validAutoKeys);
+
       const cleanedCount = cleanDuplicateAutoDividends();
-      if (addedCount > 0 || cleanedCount > 0) {
+      if (addedCount > 0 || changedCount > 0 || cleanedCount > 0) {
         save();
         if (notify && addedCount > 0) toast(`${addedCount} dividen yang sudah cair otomatis masuk!`);
       }
@@ -2674,7 +2736,9 @@
             S._deletedTxIds = Array.isArray(S._deletedTxIds) ? S._deletedTxIds : [];
             if (!S._deletedTxIds.includes(id)) S._deletedTxIds.push(id);
             S.tx = S.tx.filter(x => x.id !== id);
+            S._isDefaultSample = false;
             ui.pendDel = null;
+            autoProcessMaturedDividends(false);
             save();
             toast('Transaksi dihapus');
           } else {
@@ -2789,6 +2853,8 @@
 
       const updDivBtn = document.getElementById('updateDivBtn');
       if (updDivBtn) updDivBtn.addEventListener('click', () => autoUpdateAllDividends(true));
+      const updDivRecvBtn = document.getElementById('updateDivRecvBtn');
+      if (updDivRecvBtn) updDivRecvBtn.addEventListener('click', () => autoUpdateAllDividends(true));
 
       const resetBtn = document.getElementById('resetSampleBtn');
       if (resetBtn) {
@@ -2871,6 +2937,7 @@
       } else {
         S.tx.push(tx);
       }
+      S._isDefaultSample = false;
       if (ui.txType === 'beli' && KNOWN_DIVS[code] && (!S.dh || !Array.isArray(S.dh[code]) || !S.dh[code].length)) {
         S.dh = S.dh || {};
         S.dh[code] = KNOWN_DIVS[code].map(x => ({ ...x }));
@@ -2879,9 +2946,10 @@
       closeTxModal();
       render();
       toast(existing ? `Perubahan ${ui.txType.toUpperCase()} ${code} disimpan` : `Transaksi ${ui.txType.toUpperCase()} ${code} disimpan`);
-      if (ui.txType === 'beli') {
-        if (autoProcessMaturedDividends(true) > 0) render();
-        ensureDividendForCode(code, true);
+      if (ui.txType === 'beli' || ui.txType === 'jual') {
+        autoProcessMaturedDividends(true);
+        render();
+        if (ui.txType === 'beli') ensureDividendForCode(code, true);
       }
     });
 
@@ -3399,30 +3467,6 @@
       setTimeout(() => URL.revokeObjectURL(url), 1500);
       toast('Gambar diunduh (siap dibagikan dari galeri)');
     });
-
-    // Pemulihan aman satu kali untuk transaksi BELI AADI & ASII (sesuai riwayat sebelumnya) jika terhapus oleh sinkron awal
-    if (!S._restoredAadiAsii) {
-      const hasAadi = (S.tx || []).some(x => x.code === 'AADI' && x.type === 'beli');
-      const hasAsii = (S.tx || []).some(x => x.code === 'ASII' && x.type === 'beli');
-      const delSet = new Set(Array.isArray(S._deletedTxIds) ? S._deletedTxIds : []);
-      if (!hasAadi && !hasAsii) {
-        const recov = [
-          { id: 1766275200001, date: '2026-12-21', type: 'beli', code: 'AADI', lot: 1, price: 11725, fee: 0, note: '' },
-          { id: 1766275200002, date: '2026-12-21', type: 'beli', code: 'ASII', lot: 2, price: 5000, fee: 0, note: '' },
-          { id: 1766275200003, date: '2026-12-21', type: 'beli', code: 'AADI', lot: 2, price: 12000, fee: 0, note: '' }
-        ].filter(r => !delSet.has(r.id));
-        if (recov.length) {
-          S.tx = (S.tx || []).concat(recov);
-          if (!S.px.AADI) S.px.AADI = 11725;
-          if (!S.px.ASII) S.px.ASII = 5000;
-          S._restoredAadiAsii = true;
-          save();
-        }
-      } else {
-        S._restoredAadiAsii = true;
-        try { localStorage.setItem(LS_KEY, JSON.stringify(S)); } catch (e) {}
-      }
-    }
 
     // Init (otomatis masukkan dividen yang sudah cair & sinkron cloud Supabase)
     autoProcessMaturedDividends(false);
