@@ -692,12 +692,17 @@
     let cloudBusy = false;
 
     function sbHeaders(extra = {}) {
-      return {
+      const h = {
         'apikey': SB_KEY,
-        'Authorization': 'Bearer ' + SB_KEY,
         'Content-Type': 'application/json',
         ...extra
       };
+      // Hanya kirim Authorization Bearer untuk legacy JWT key (eyJ...).
+      // Key baru (sb_publishable_...) bukan JWT sehingga wajib hanya lewat header apikey.
+      if (SB_KEY && SB_KEY.startsWith('eyJ')) {
+        h['Authorization'] = 'Bearer ' + SB_KEY;
+      }
+      return h;
     }
 
     function updateCloudBadge() {
@@ -729,8 +734,9 @@
         cloudStatus = 'Tersinkron • ' + new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
         if (showToastMsg) toast('Data tersimpan ke cloud!');
       } catch (e) {
-        cloudStatus = 'Offline (tersimpan di HP)';
-        if (showToastMsg) toast('Gagal terhubung ke cloud');
+        const msg = e && e.message ? e.message : '';
+        cloudStatus = msg.startsWith('HTTP ') ? ('Gagal sinkron (' + msg + ')') : 'Offline (tersimpan lokal)';
+        if (showToastMsg) toast(msg.startsWith('HTTP ') ? ('Gagal simpan cloud: ' + msg) : 'Gagal terhubung ke cloud');
       } finally {
         cloudBusy = false;
         updateCloudBadge();
@@ -783,8 +789,9 @@
           if (showToastMsg) toast('Data sudah paling baru');
         }
       } catch (e) {
-        cloudStatus = 'Offline (pakai data lokal)';
-        if (showToastMsg) toast('Cloud sedang offline');
+        const msg = e && e.message ? e.message : '';
+        cloudStatus = msg.startsWith('HTTP ') ? ('Gagal sinkron (' + msg + ')') : 'Offline (pakai data lokal)';
+        if (showToastMsg) toast(msg.startsWith('HTTP ') ? ('Gagal tarik cloud: ' + msg) : 'Cloud sedang offline');
       } finally {
         cloudBusy = false;
         updateCloudBadge();
