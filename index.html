@@ -605,22 +605,22 @@
     // Jadwal dividen terverifikasi (fallback instan jika Yahoo proxy sedang lambat/offline)
     const KNOWN_DIVS = {
       BBRI: [
-        { y: 2027, m: 1, dps: 140 },
-        { y: 2026, m: 5, dps: 209 }
+        { y: 2027, m: 1, dps: 140, payDate: '2027-01-15' },
+        { y: 2026, m: 5, dps: 209, payDate: '2026-05-08' }
       ],
       BMRI: [
-        { y: 2027, m: 1, dps: 129 },
-        { y: 2026, m: 5, dps: 376.96 },
-        { y: 2026, m: 10, dps: 66 }
+        { y: 2027, m: 1, dps: 129, payDate: '2027-01-15' },
+        { y: 2026, m: 5, dps: 376.96, payDate: '2026-05-25' },
+        { y: 2026, m: 10, dps: 66, payDate: '2026-10-02' }
       ],
       ADRO: [
-        { y: 2026, m: 1, dps: 145.14 },
-        { y: 2026, m: 5, dps: 117 },
-        { y: 2026, m: 12, dps: 223.52 }
+        { y: 2026, m: 1, dps: 145.14, payDate: '2026-01-15' },
+        { y: 2026, m: 5, dps: 117, payDate: '2026-05-15' },
+        { y: 2026, m: 12, dps: 223.52, payDate: '2026-12-17' }
       ],
       ASII: [
-        { y: 2026, m: 5, dps: 292 },
-        { y: 2026, m: 10, dps: 98 }
+        { y: 2026, m: 5, dps: 292, payDate: '2026-05-25' },
+        { y: 2026, m: 10, dps: 98, payDate: '2026-10-30' }
       ]
     };
 
@@ -2176,13 +2176,32 @@
 
       let addedCount = 0;
       const codes = [...new Set(sortedTx.filter(t => t.type === 'beli').map(t => t.code))];
-      codes.forEach(code => {
+      const fallbackCumFromPay = (payStr) => {
+        const d = new Date(payStr + 'T00:00:00Z');
+        if (isNaN(d.getTime())) return payStr;
+        d.setUTCDate(d.getUTCDate() - 21);
+        while (d.getUTCDay() === 0 || d.getUTCDay() === 6) d.setUTCDate(d.getUTCDate() - 1);
+        return d.toISOString().slice(0, 10);
+      };
+      const allCodes = [...new Set([...codes, ...S.tx.map(t => t.code).filter(Boolean)])];
+
+      allCodes.forEach(code => {
         const list = Array.isArray(S.dh[code]) ? S.dh[code] : [];
         list.forEach(item => {
           if (!item || !(item.y > 2000) || !(item.m >= 1 && item.m <= 12) || !(item.dps > 0)) return;
           const ym = `${item.y}-${String(item.m).padStart(2, '0')}`;
-          const payDate = `${ym}-15`;
-          if (payDate > todayStr) return; // Belum jatuh tempo cair
+          const payDate = (item.payDate && /^\d{4}-\d{2}-\d{2}$/.test(item.payDate)) ? item.payDate : `${ym}-15`;
+          if (payDate > todayStr) return; // Belum jatuh tempo tanggal pembayaran
+
+          // Cari cumDate: prioritaskan item.cumDate; fallback 1 hari kerja sebelum exDate atau ~21 hari sebelum payDate
+          let cumDate = item.cumDate && /^\d{4}-\d{2}-\d{2}$/.test(item.cumDate) ? item.cumDate : '';
+          if (!cumDate && item.exDate && /^\d{4}-\d{2}-\d{2}$/.test(item.exDate)) {
+            const exD = new Date(item.exDate + 'T00:00:00Z');
+            exD.setUTCDate(exD.getUTCDate() - 1);
+            while (exD.getUTCDay() === 0 || exD.getUTCDay() === 6) exD.setUTCDate(exD.getUTCDate() - 1);
+            cumDate = exD.toISOString().slice(0, 10);
+          }
+          if (!cumDate) cumDate = fallbackCumFromPay(payDate);
 
           const key = `${code}|${ym}`;
           if (S.autoDivDone.includes(key)) return;
@@ -2192,8 +2211,9 @@
             return;
           }
 
-          const sh = sharesAtDate(code, payDate);
-          if (sh <= 0) return; // Belum punya saham saat dividen cair
+          // Hitung lot pada penutupan CUM DATE (t.date <= cumDate) -> dijual di ex-date tetap dapat dividen!
+          const sh = sharesAtDate(code, cumDate);
+          if (sh <= 0) return;
 
           const amt = Math.round(item.dps * sh);
           if (amt > 0) {
@@ -2204,7 +2224,7 @@
               code,
               amt,
               auto: true,
-              note: `Dividen otomatis (${item.m}/${item.y} • Rp ${item.dps}/lbr)`
+              note: `Dividen otomatis (cum ${cumDate} • ${Math.round(sh / 100)} lot × Rp ${item.dps})`
             });
             S.autoDivDone.push(key);
             addedCount++;
