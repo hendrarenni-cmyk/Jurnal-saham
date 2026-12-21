@@ -3,11 +3,26 @@ export default async function handler(req, res) {
   res.setHeader('Cache-Control', 's-maxage=3600, stale-while-revalidate=7200');
 
   const raw = String(req.query.symbols || '').trim();
-  if (!raw) return res.status(400).json({ error: 'Parameter symbols wajib diisi' });
+  if (!raw) {
+    return res.status(400).json({ error: 'Parameter symbols wajib diisi' });
+  }
 
   const codes = [...new Set(
     raw.split(',').map(s => s.trim().toUpperCase().replace(/[^A-Z0-9]/g, '')).filter(Boolean)
   )].slice(0, 40);
+
+  const fmtIso = (dt) => dt.toISOString().slice(0, 10);
+  const prevWeekday = (dt) => {
+    const d = new Date(dt.getTime());
+    d.setUTCDate(d.getUTCDate() - 1);
+    while (d.getUTCDay() === 0 || d.getUTCDay() === 6) d.setUTCDate(d.getUTCDate() - 1);
+    return d;
+  };
+  const addDays = (dt, days) => {
+    const d = new Date(dt.getTime());
+    d.setUTCDate(d.getUTCDate() + days);
+    return d;
+  };
 
   const dividends = {};
   const headers = {
@@ -26,11 +41,20 @@ export default async function handler(req, res) {
         if (rawDivs && typeof rawDivs === 'object') {
           const list = Object.values(rawDivs)
             .map(d => {
-              const dt = new Date(d.date * 1000);
-              return { y: dt.getFullYear(), m: dt.getMonth() + 1, dps: Number(d.amount) };
+              const exDt = new Date(d.date * 1000);
+              const cumDt = prevWeekday(exDt);
+              const estPayDt = addDays(exDt, 21);
+              return {
+                y: estPayDt.getUTCFullYear(),
+                m: estPayDt.getUTCMonth() + 1,
+                dps: Number(d.amount),
+                exDate: fmtIso(exDt),
+                cumDate: fmtIso(cumDt),
+                payDate: fmtIso(estPayDt)
+              };
             })
             .filter(x => x.y >= 2024 && x.m >= 1 && x.m <= 12 && x.dps > 0)
-            .sort((a, b) => (a.y - b.y) || (a.m - b.m));
+            .sort((a, b) => (a.payDate || '').localeCompare(b.payDate || ''));
           if (list.length > 0) {
             dividends[code] = list;
             break;
