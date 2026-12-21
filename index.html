@@ -766,9 +766,7 @@
           S = { ...JSON.parse(JSON.stringify(DEFAULT_STATE)), ...remote };
           S.dh = S.dh || {};
           Object.keys(KNOWN_DIVS).forEach(code => {
-            if (!Array.isArray(S.dh[code]) || S.dh[code].length === 0) {
-              S.dh[code] = KNOWN_DIVS[code].map(x => ({ ...x }));
-            }
+            S.dh[code] = KNOWN_DIVS[code].map(x => ({ ...x }));
           });
           try { localStorage.setItem(LS_KEY, JSON.stringify(S)); } catch (e) {}
           autoProcessMaturedDividends(false);
@@ -880,7 +878,7 @@
         return Date.UTC(r.y || 2000, (r.m || 1) - 1, 15);
       };
       hold.forEach(x => {
-        const rawList = (dh[x.code] || []).filter(r => r && r.m >= 1 && r.m <= 12 && r.dps > 0 && r.y > 2000);
+        const rawList = (KNOWN_DIVS[x.code] ? KNOWN_DIVS[x.code] : (dh[x.code] || [])).filter(r => r && r.m >= 1 && r.m <= 12 && r.dps > 0 && r.y > 2000);
         // Ambil hanya 12 bulan terakhir dari tanggal dividen terbaru agar tidak dobel lintas tahun
         const maxMs = rawList.length ? Math.max(...rawList.map(itemDateMs)) : 0;
         const recent = rawList.filter(r => !maxMs || (maxMs - itemDateMs(r)) <= 350 * 86400000);
@@ -2842,7 +2840,7 @@
 
       // Ambil riwayat dividen terbaru dari Yahoo Finance (events=div)
       const list = await fetchYahooDividends(code);
-      if (list && list.length > 0) {
+      if (list && list.length > 0 && !KNOWN_DIVS[code]) {
         S.dh[code] = list;
         S.dhAt = new Date().toLocaleString('id-ID') + ' (Yahoo Finance)';
         autoProcessMaturedDividends(true);
@@ -2893,7 +2891,7 @@
         await Promise.all(missing.map(async code => {
           const list = await fetchYahooDividends(code);
           if (list && list.length > 0) {
-            S.dh[code] = list;
+            S.dh[code] = KNOWN_DIVS[code] ? KNOWN_DIVS[code].map(x => ({ ...x })) : list;
             updated++;
             via = fetchedCodes.size ? 'Vercel + proxy' : 'proxy';
           } else if (KNOWN_DIVS[code] && (!Array.isArray(S.dh[code]) || S.dh[code].length === 0)) {
