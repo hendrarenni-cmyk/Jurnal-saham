@@ -773,11 +773,49 @@
         const remote = rows[0].data;
         const remoteTs = Number(remote._updatedAt || Date.parse(rows[0].updated_at || '') || 0);
         const localTs = Number(S._updatedAt || 0);
-        const remoteTxLen = Array.isArray(remote.tx) ? remote.tx.length : 0;
-        const localTxLen = Array.isArray(S.tx) ? S.tx.length : 0;
+        const localDeleted = Array.isArray(S._deletedTxIds) ? S._deletedTxIds : [];
+        const remoteDeleted = Array.isArray(remote._deletedTxIds) ? remote._deletedTxIds : [];
+        const deletedSet = new Set([...localDeleted, ...remoteDeleted]);
 
-        if (Array.isArray(remote.tx) && (remoteTs > localTs || (localTs === 0 && remoteTxLen >= localTxLen))) {
-          S = { ...JSON.parse(JSON.stringify(DEFAULT_STATE)), ...remote };
+        // Gabungkan transaksi HP & komputer dengan aman agar data perangkat yang lebih lengkap TIDAK PERNAH tertimpa kosong/default
+        const mergedMap = new Map();
+        const addTx = (tx, prefer) => {
+          if (!tx || tx.id === undefined || deletedSet.has(tx.id)) return;
+          if (!mergedMap.has(tx.id) || prefer) {
+            mergedMap.set(tx.id, tx);
+          }
+        };
+        const localTxArr = Array.isArray(S.tx) ? S.tx : [];
+        const remoteTxArr = Array.isArray(remote.tx) ? remote.tx : [];
+        if (remoteTs >= localTs) {
+          localTxArr.forEach(t => addTx(t, false));
+          remoteTxArr.forEach(t => addTx(t, true));
+        } else {
+          remoteTxArr.forEach(t => addTx(t, false));
+          localTxArr.forEach(t => addTx(t, true));
+        }
+        const mergedTx = Array.from(mergedMap.values());
+        const localIdsKey = localTxArr.map(t => t.id + ':' + (t.date||'') + ':' + (t.lot||'') + ':' + (t.price||'') + ':' + (t.amt||'')).sort().join('|');
+        const mergedIdsKey = mergedTx.map(t => t.id + ':' + (t.date||'') + ':' + (t.lot||'') + ':' + (t.price||'') + ':' + (t.amt||'')).sort().join('|');
+        const remoteIdsKey = remoteTxArr.map(t => t.id + ':' + (t.date||'') + ':' + (t.lot||'') + ':' + (t.price||'') + ':' + (t.amt||'')).sort().join('|');
+
+        const changedLocal = mergedIdsKey !== localIdsKey;
+        const changedRemote = mergedIdsKey !== remoteIdsKey;
+
+        if (changedLocal || remoteTs > localTs) {
+          const basePx = remoteTs >= localTs ? { ...(S.px || {}), ...(remote.px || {}) } : { ...(remote.px || {}), ...(S.px || {}) };
+          const basePrevPx = remoteTs >= localTs ? { ...(S.prevPx || {}), ...(remote.prevPx || {}) } : { ...(remote.prevPx || {}), ...(S.prevPx || {}) };
+          S = {
+            ...JSON.parse(JSON.stringify(DEFAULT_STATE)),
+            ...(remoteTs >= localTs ? S : remote),
+            ...(remoteTs >= localTs ? remote : S),
+            tx: mergedTx,
+            px: basePx,
+            prevPx: basePrevPx,
+            _deletedTxIds: Array.from(deletedSet),
+            _restoredAadiAsii: Boolean(S._restoredAadiAsii || remote._restoredAadiAsii),
+            _updatedAt: Math.max(localTs, remoteTs)
+          };
           S.dh = S.dh || {};
           Object.keys(KNOWN_DIVS).forEach(code => {
             S.dh[code] = KNOWN_DIVS[code].map(x => ({ ...x }));
@@ -786,16 +824,17 @@
           autoProcessMaturedDividends(false);
           cloudStatus = 'Otomatis • ' + new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
           render();
-          if (showToastMsg) toast('Data terbaru ditarik dari cloud!');
-        } else if (localTs > remoteTs) {
-          // Data lokal lebih baru -> kirim ke cloud agar perangkat lain ikut ter-update
-          cloudBusy = false;
-          await cloudPush(showToastMsg);
-          return;
-        } else {
-          cloudStatus = 'Otomatis • ' + new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
-          if (showToastMsg) toast('Data sudah paling baru');
+          if (showToastMsg) toast('Data tersinkron aman (tidak ada yang terhapus)!');
         }
+
+        if (changedRemote || localTs > remoteTs) {
+          // Kirim hasil gabungan ke cloud agar HP & komputer punya seluruh transaksi yang sama
+          cloudBusy = false;
+          await cloudPush(showToastMsg && !changedLocal);
+          return;
+        }
+        cloudStatus = 'Otomatis • ' + new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+        if (showToastMsg && !changedLocal) toast('Data sudah paling baru');
       } catch (e) {
         const msg = e && e.message ? e.message : '';
         cloudStatus = msg.startsWith('HTTP ') ? ('Gagal (' + msg + ')') : 'Offline (pakai data lokal)';
@@ -2632,6 +2671,8 @@
         btn.addEventListener('click', () => {
           const id = parseInt(btn.dataset.delTx, 10);
           if (ui.pendDel === id) {
+            S._deletedTxIds = Array.isArray(S._deletedTxIds) ? S._deletedTxIds : [];
+            if (!S._deletedTxIds.includes(id)) S._deletedTxIds.push(id);
             S.tx = S.tx.filter(x => x.id !== id);
             ui.pendDel = null;
             save();
@@ -3358,6 +3399,30 @@
       setTimeout(() => URL.revokeObjectURL(url), 1500);
       toast('Gambar diunduh (siap dibagikan dari galeri)');
     });
+
+    // Pemulihan aman satu kali untuk transaksi BELI AADI & ASII (sesuai riwayat sebelumnya) jika terhapus oleh sinkron awal
+    if (!S._restoredAadiAsii) {
+      const hasAadi = (S.tx || []).some(x => x.code === 'AADI' && x.type === 'beli');
+      const hasAsii = (S.tx || []).some(x => x.code === 'ASII' && x.type === 'beli');
+      const delSet = new Set(Array.isArray(S._deletedTxIds) ? S._deletedTxIds : []);
+      if (!hasAadi && !hasAsii) {
+        const recov = [
+          { id: 1766275200001, date: '2026-12-21', type: 'beli', code: 'AADI', lot: 1, price: 11725, fee: 0, note: '' },
+          { id: 1766275200002, date: '2026-12-21', type: 'beli', code: 'ASII', lot: 2, price: 5000, fee: 0, note: '' },
+          { id: 1766275200003, date: '2026-12-21', type: 'beli', code: 'AADI', lot: 2, price: 12000, fee: 0, note: '' }
+        ].filter(r => !delSet.has(r.id));
+        if (recov.length) {
+          S.tx = (S.tx || []).concat(recov);
+          if (!S.px.AADI) S.px.AADI = 11725;
+          if (!S.px.ASII) S.px.ASII = 5000;
+          S._restoredAadiAsii = true;
+          save();
+        }
+      } else {
+        S._restoredAadiAsii = true;
+        try { localStorage.setItem(LS_KEY, JSON.stringify(S)); } catch (e) {}
+      }
+    }
 
     // Init (otomatis masukkan dividen yang sudah cair & sinkron cloud Supabase)
     autoProcessMaturedDividends(false);
