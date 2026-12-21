@@ -2248,11 +2248,82 @@
         });
       });
 
-      if (addedCount > 0) {
+      const cleanedCount = cleanDuplicateAutoDividends();
+      if (addedCount > 0 || cleanedCount > 0) {
         save();
-        if (notify) toast(`${addedCount} dividen yang sudah cair otomatis masuk!`);
+        if (notify && addedCount > 0) toast(`${addedCount} dividen yang sudah cair otomatis masuk!`);
       }
       return addedCount;
+    }
+
+    // Bersihkan HANYA dividen otomatis yang dobel/salah bulan (tidak pernah sentuh transaksi beli/jual/manual!)
+    function cleanDuplicateAutoDividends() {
+      if (!Array.isArray(S.tx)) return 0;
+      const isAutoDiv = (t) => t && t.type === 'dividen' && (t.auto === true || String(t.note || '').toLowerCase().includes('otomatis'));
+      const knownYmByCode = {};
+      Object.keys(KNOWN_DIVS).forEach(code => {
+        knownYmByCode[code] = new Set(
+          KNOWN_DIVS[code].map(x => (x.payDate && /^\d{4}-\d{2}/.test(x.payDate)) ? x.payDate.slice(0, 7) : `${x.y}-${String(x.m).padStart(2, '0')}`)
+        );
+      });
+
+      const keptAutoKeys = new Set();
+      const keptAutoByCode = {};
+      let removed = 0;
+
+      // Urutkan sementara agar entri yang cocok jadwal resmi KNOWN_DIVS diprioritaskan disimpan
+      const ordered = [...S.tx].sort((a, b) => {
+        const aIsAuto = isAutoDiv(a), bIsAuto = isAutoDiv(b);
+        if (aIsAuto && bIsAuto && a.code === b.code) {
+          const kset = knownYmByCode[a.code];
+          if (kset) {
+            const aMatch = kset.has((a.date || '').slice(0, 7)) ? 1 : 0;
+            const bMatch = kset.has((b.date || '').slice(0, 7)) ? 1 : 0;
+            if (aMatch !== bMatch) return bMatch - aMatch;
+          }
+          return (b.date || '').localeCompare(a.date || '');
+        }
+        return 0;
+      });
+
+      const keepIds = new Set();
+      for (const t of ordered) {
+        if (!isAutoDiv(t)) {
+          keepIds.add(t.id);
+          continue;
+        }
+        const ym = (t.date || '').slice(0, 7);
+        const key = `${t.code}|${ym}`;
+        const kset = knownYmByCode[t.code];
+
+        // 1. Jika saham ada di KNOWN_DIVS & bulan auto-dividen tidak ada di jadwal resmi -> buang sisa jadwal lama
+        if (kset && ym && !kset.has(ym)) {
+          removed++;
+          continue;
+        }
+        // 2. Duplikat persis (saham & bulan sama)
+        if (keptAutoKeys.has(key)) {
+          removed++;
+          continue;
+        }
+        // 3. Duplikat berdekatan (< 45 hari untuk saham yang sama)
+        const tMs = Date.parse((t.date || '') + 'T00:00:00Z') || 0;
+        const prevList = keptAutoByCode[t.code] || [];
+        const nearDup = tMs && prevList.some(pMs => pMs && Math.abs(tMs - pMs) < 45 * 86400000);
+        if (nearDup) {
+          removed++;
+          continue;
+        }
+        keptAutoKeys.add(key);
+        if (!keptAutoByCode[t.code]) keptAutoByCode[t.code] = [];
+        keptAutoByCode[t.code].push(tMs);
+        keepIds.add(t.id);
+      }
+
+      if (removed > 0) {
+        S.tx = S.tx.filter(t => keepIds.has(t.id));
+      }
+      return removed;
     }
 
     function render() {
