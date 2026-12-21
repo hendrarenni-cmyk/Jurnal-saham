@@ -1307,6 +1307,23 @@
       return fmtRp(n);
     }
 
+    function fmtDMY(s) {
+      if (!s || typeof s !== 'string') return '-';
+      const m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      return m ? `${m[3]}-${m[2]}-${m[1]}` : s;
+    }
+
+    function fmtDivNote(note) {
+      if (!note) return '';
+      let out = String(note).replace(/^Dividen otomatis\s*\(/i, 'Otomatis (');
+      out = out.replace(/(\d{4})-(\d{2})-(\d{2})/g, (_, y, m, d) => `${d}-${m}-${y}`);
+      out = out.replace(/Rp\s*([0-9]+(?:\.[0-9]+)?)/g, (_, num) => {
+        const val = Math.floor(parseFloat(num));
+        return isNaN(val) ? `Rp ${num}` : `Rp ${val.toLocaleString('id-ID')}`;
+      });
+      return out;
+    }
+
     function renderHoldingsDividenDiterima(c) {
       const yocRecv = c.inv > 0 ? ((c.totalDv / c.inv) * 100).toFixed(2).replace('.', ',') : '0,00';
       const avgMonthlyRecv = c.totalDv / 12;
@@ -1402,7 +1419,7 @@
                           ${esc(code)}
                           <svg class="w-3.5 h-3.5 dim transition-transform ${isOpen ? 'rotate-180' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m6 9 6 6 6-6"/></svg>
                         </div>
-                        <div class="text-[10.5px] muted tabular">${info.count}x cair &bull; terakhir ${esc(info.lastDate)}</div>
+                        <div class="text-[10.5px] muted tabular">${info.count}x cair &bull; terakhir ${esc(fmtDMY(info.lastDate))}</div>
                       </div>
                     </div>
                     <div class="text-right shrink-0">
@@ -1415,8 +1432,8 @@
                       ${info.items.map(it => `
                         <div class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs" style="background: var(--bg-input); border: 1px solid var(--border);">
                           <div class="min-w-0">
-                            <div class="font-bold tabular">${esc(it.date || '-')}</div>
-                            ${it.note ? `<div class="text-[10px] muted truncate">${esc(it.note)}</div>` : ''}
+                            <div class="font-bold tabular">${esc(fmtDMY(it.date || '-'))}</div>
+                            ${it.note ? `<div class="text-[10.5px] muted leading-snug mt-0.5">${esc(fmtDivNote(it.note))}</div>` : ''}
                           </div>
                           <div class="font-extrabold up tabular whitespace-nowrap">${fmtRp(it.amt)}</div>
                         </div>
