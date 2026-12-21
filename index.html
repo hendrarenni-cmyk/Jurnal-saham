@@ -2829,16 +2829,41 @@
       if (showToastMsg) toast('Mengambil dividen & proyeksi...');
       S.dh = S.dh || {};
       let updated = 0;
-      await Promise.all(codes.map(async code => {
-        const list = await fetchYahooDividends(code);
-        if (list && list.length > 0) {
-          S.dh[code] = list;
-          updated++;
-        } else if (KNOWN_DIVS[code] && (!Array.isArray(S.dh[code]) || S.dh[code].length === 0)) {
-          S.dh[code] = KNOWN_DIVS[code].map(x => ({ ...x }));
-          updated++;
+      let via = 'Vercel';
+      const fetchedCodes = new Set();
+
+      // 1. Coba endpoint server Vercel (/api/dividend) terlebih dulu (anti-blokir seperti /api/price!)
+      try {
+        const res = await fetchWithTimeout('/api/dividend?symbols=' + encodeURIComponent(codes.join(',')), 6500);
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.dividends && typeof data.dividends === 'object') {
+            Object.entries(data.dividends).forEach(([code, list]) => {
+              if (Array.isArray(list) && list.length > 0) {
+                S.dh[code] = list;
+                fetchedCodes.add(code);
+                updated++;
+              }
+            });
+          }
         }
-      }));
+      } catch (_) {}
+
+      // 2. Fallback proxy publik & KNOWN_DIVS hanya untuk saham yang belum didapat dari Vercel
+      const missing = codes.filter(c => !fetchedCodes.has(c));
+      if (missing.length > 0) {
+        await Promise.all(missing.map(async code => {
+          const list = await fetchYahooDividends(code);
+          if (list && list.length > 0) {
+            S.dh[code] = list;
+            updated++;
+            via = fetchedCodes.size ? 'Vercel + proxy' : 'proxy';
+          } else if (KNOWN_DIVS[code] && (!Array.isArray(S.dh[code]) || S.dh[code].length === 0)) {
+            S.dh[code] = KNOWN_DIVS[code].map(x => ({ ...x }));
+            updated++;
+          }
+        }));
+      }
       const addedMatured = autoProcessMaturedDividends(false);
       isFetchingAllDivs = false;
       if (btn) {
