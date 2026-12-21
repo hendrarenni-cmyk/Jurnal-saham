@@ -648,9 +648,7 @@
       // Otomatis isi jadwal dividen terverifikasi untuk saham yang belum punya data di S.dh
       S.dh = S.dh || {};
       Object.keys(KNOWN_DIVS).forEach(code => {
-        if (!Array.isArray(S.dh[code]) || S.dh[code].length === 0) {
-          S.dh[code] = KNOWN_DIVS[code].map(x => ({ ...x }));
-        }
+        S.dh[code] = KNOWN_DIVS[code].map(x => ({ ...x }));
       });
     } catch (e) {}
 
@@ -877,18 +875,38 @@
       const dh = S.dh || {};
       const MN = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
       const per = {};
+      const itemDateMs = (r) => {
+        if (r && r.payDate && /^\d{4}-\d{2}-\d{2}$/.test(r.payDate)) return Date.parse(r.payDate + 'T00:00:00Z');
+        return Date.UTC(r.y || 2000, (r.m || 1) - 1, 15);
+      };
       hold.forEach(x => {
+        const rawList = (dh[x.code] || []).filter(r => r && r.m >= 1 && r.m <= 12 && r.dps > 0 && r.y > 2000);
+        // Ambil hanya 12 bulan terakhir dari tanggal dividen terbaru agar tidak dobel lintas tahun
+        const maxMs = rawList.length ? Math.max(...rawList.map(itemDateMs)) : 0;
+        const recent = rawList.filter(r => !maxMs || (maxMs - itemDateMs(r)) <= 350 * 86400000);
         const mm = {};
-        (dh[x.code] || []).forEach(r => {
-          if (r.m >= 1 && r.m <= 12 && r.dps > 0 && (!mm[r.m] || r.y > mm[r.m].y)) mm[r.m] = r;
+        recent.forEach(r => {
+          if (!mm[r.m] || itemDateMs(r) > itemDateMs(mm[r.m])) mm[r.m] = r;
         });
-        // Hindari hitung ganda jika dividen final bergeser bulan (mis. Apr 2025 vs Mei 2026)
+        // Hindari hitung ganda di 2 bulan bersebelahan (mis. Apr & Mei) jika itu 1 dividen final yang bergeser tanggal
         const monthsSorted = Object.keys(mm).map(Number).sort((a, b) => a - b);
         for (let i = 0; i < monthsSorted.length - 1; i++) {
           const m1 = monthsSorted[i], m2 = monthsSorted[i + 1];
-          if (m2 - m1 === 1 && mm[m1] && mm[m2] && mm[m1].y !== mm[m2].y) {
-            if (mm[m1].y < mm[m2].y) delete mm[m1];
-            else delete mm[m2];
+          if (m2 - m1 === 1 && mm[m1] && mm[m2]) {
+            const t1 = itemDateMs(mm[m1]), t2 = itemDateMs(mm[m2]);
+            // Jika beda tahun (dividen final geser bulan) atau selisih < 50 hari -> simpan yang paling baru saja
+            if (mm[m1].y !== mm[m2].y || Math.abs(t2 - t1) < 50 * 86400000) {
+              if (t1 < t2) delete mm[m1];
+              else delete mm[m2];
+            }
+          }
+        }
+        // Cek juga pergeseran Des -> Jan (bulan 12 dan bulan 1)
+        if (mm[12] && mm[1]) {
+          const t12 = itemDateMs(mm[12]), t1 = itemDateMs(mm[1]);
+          if (Math.abs(t1 - t12) < 40 * 86400000) {
+            if (t12 < t1) delete mm[12];
+            else delete mm[1];
           }
         }
         per[x.code] = mm;
@@ -2860,7 +2878,7 @@
           if (data && data.dividends && typeof data.dividends === 'object') {
             Object.entries(data.dividends).forEach(([code, list]) => {
               if (Array.isArray(list) && list.length > 0) {
-                S.dh[code] = list;
+                S.dh[code] = KNOWN_DIVS[code] ? KNOWN_DIVS[code].map(x => ({ ...x })) : list;
                 fetchedCodes.add(code);
                 updated++;
               }
