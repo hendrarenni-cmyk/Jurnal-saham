@@ -67,6 +67,34 @@
       color-scheme: light;
     }
 
+    [data-theme="navy"] {
+      --bg: #0A1D3D;
+      --bg-card: #102A54;
+      --bg-card-2: #16366B;
+      --bg-input: #081731;
+      --border: #1F4480;
+      --border-soft: #2B59A3;
+      --text: #F0F6FF;
+      --text-muted: #9DB8E0;
+      --text-dim: #6C8FC2;
+      --amber: #F5B041;
+      --amber-hover: #E09B2A;
+      --amber-bg: rgba(245, 176, 65, 0.16);
+      --amber-bd: rgba(245, 176, 65, 0.48);
+      --amber-text: #0A1D3D;
+      --tab-active-bg: #1B4280;
+      --subtab-bg: #16366B;
+      --subtab-active: #2756A1;
+      --up: #3CE3A8;
+      --up-bg: rgba(60, 227, 168, 0.15);
+      --dn: #FF7A90;
+      --dn-bg: rgba(255, 122, 144, 0.15);
+      --cyan: #5CC8FF;
+      --nav-bg: rgba(11, 31, 66, 0.96);
+      color-scheme: dark;
+    }
+
+
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     body {
       margin: 0;
@@ -198,17 +226,172 @@
     input[type="number"]::-webkit-inner-spin-button,
     input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
     input[type="number"] { -moz-appearance: textfield; }
+
+    /* ===== DESKTOP LAYOUT (>= 1024px) — Mobile tetap sama persis ===== */
+    .desk-sidebar { display: none; }
+    .hold-desk-only { display: none; }
+    .hold-mob-only { display: block; }
+    .desk-weight-bar {
+      width: 100%;
+      max-width: 72px;
+      height: 3px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.2);
+      overflow: hidden;
+    }
+    .desk-weight-bar > span {
+      display: block;
+      height: 100%;
+      border-radius: 999px;
+      background: #F59E0B;
+    }
+    @media (min-width: 1024px) {
+      body { padding-bottom: 40px; }
+      nav.bottom-nav { display: none !important; }
+      .desk-sidebar {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+        position: fixed;
+        top: 18px;
+        left: 18px;
+        bottom: 18px;
+        width: 68px;
+        padding: 16px 8px;
+        border-radius: 26px;
+        background: var(--bg-card);
+        border: 1px solid var(--border);
+        z-index: 25;
+        box-shadow: 0 18px 40px -24px rgba(0,0,0,0.6);
+      }
+      .desk-nav-btn {
+        width: 46px;
+        height: 46px;
+        border-radius: 15px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--text-muted);
+        position: relative;
+        transition: all .15s ease;
+      }
+      .desk-nav-btn:hover {
+        color: var(--text);
+        background: rgba(255,255,255,0.06);
+      }
+      .desk-nav-btn.active {
+        background: linear-gradient(135deg, #FBBF24, #F59E0B);
+        color: #111827;
+        box-shadow: 0 10px 22px -8px rgba(245, 158, 11, 0.65);
+      }
+      .desk-nav-btn .desk-tip {
+        position: absolute;
+        left: 56px;
+        white-space: nowrap;
+        background: var(--bg-card-2);
+        border: 1px solid var(--border);
+        color: var(--text);
+        font-size: 11px;
+        font-weight: 700;
+        padding: 4px 10px;
+        border-radius: 8px;
+        opacity: 0;
+        pointer-events: none;
+        transform: translateX(-4px);
+        transition: all .15s ease;
+      }
+      .desk-nav-btn:hover .desk-tip {
+        opacity: 1;
+        transform: translateX(0);
+      }
+      .kpi-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+      }
+      .kpi-cell {
+        padding: 16px 20px !important;
+        border-bottom: none !important;
+        border-right: 1px solid var(--border) !important;
+      }
+      .kpi-cell:last-child { border-right: none !important; }
+      .kpi-val { font-size: 19px !important; }
+      .hold-mob-only { display: none !important; }
+      .hold-desk-only { display: block !important; }
+      .hold-row-grid-desk {
+        display: grid;
+        grid-template-columns: minmax(190px, 1.5fr) minmax(96px, 0.78fr) minmax(112px, 0.9fr) minmax(130px, 1.05fr) minmax(118px, 0.95fr) minmax(88px, 0.72fr) minmax(126px, 1fr);
+        align-items: center;
+        gap: 12px;
+        padding: 14px 20px;
+        cursor: pointer;
+        transition: background .12s ease;
+      }
+      .hold-row-grid-desk:hover { background: var(--row-hover); }
+      .hold-desk-head {
+        background: var(--bg-card-2);
+        border-bottom: 1px solid var(--border);
+        cursor: default !important;
+      }
+      .hold-desk-head:hover { background: var(--bg-card-2) !important; }
+    }
   </style>
 </head>
 <body class="antialiased">
-  <div class="max-w-lg mx-auto px-3 pt-3">
+  <!-- Desktop Left Sidebar Rail (hanya muncul di komputer >= 1024px) -->
+  <aside id="desktopSidebar" class="desk-sidebar" aria-label="Navigasi Desktop">
+    <button type="button" data-nav="dashboard" class="desk-nav-btn" aria-label="Dashboard">
+      <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 10.5 12 3l9 7.5"></path>
+        <path d="M5 9.5V20h14V9.5"></path>
+      </svg>
+      <span class="desk-tip">Dashboard</span>
+    </button>
+    <button type="button" data-nav="portofolio" class="desk-nav-btn" aria-label="Portofolio">
+      <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M6 8h12l-1 12H7L6 8Z"></path>
+        <path d="M9 8a3 3 0 0 1 6 0"></path>
+      </svg>
+      <span class="desk-tip">Holdings</span>
+    </button>
+    <button type="button" data-nav="watchlist" class="desk-nav-btn" aria-label="Watchlist">
+      <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M6 4h12v16l-6-4-6 4V4Z"></path>
+      </svg>
+      <span class="desk-tip">Watchlist</span>
+    </button>
+    <button type="button" data-nav="riwayat" class="desk-nav-btn" aria-label="Riwayat">
+      <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+        <path d="M3 3v5h5"></path>
+        <path d="M12 7v5l3 2"></path>
+      </svg>
+      <span class="desk-tip">Riwayat</span>
+    </button>
+    <button type="button" data-nav="menu" class="desk-nav-btn" aria-label="Menu">
+      <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 7h16M4 12h16M4 17h16"></path>
+      </svg>
+      <span class="desk-tip">Menu</span>
+    </button>
+    <div class="mt-auto pt-3 border-t w-full flex flex-col items-center gap-2" style="border-color: var(--border);">
+      <button type="button" id="deskThemeToggle" class="desk-nav-btn" title="Ganti Tema" aria-label="Ganti Tema">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+        </svg>
+        <span class="desk-tip">Ganti Tema</span>
+      </button>
+    </div>
+  </aside>
+
+  <div class="max-w-lg mx-auto px-3 pt-3 lg:max-w-[1320px] lg:pl-[104px] lg:pr-6 lg:pt-5">
     <!-- Main View Container -->
     <div id="app"></div>
   </div>
 
   <!-- Floating Action Button (+ Transaksi) -->
   <button type="button" id="fabBtn"
-    class="btn-amber fixed right-4 bottom-20 sm:right-[calc(50%-240px)] z-30 rounded-full px-5 py-3.5 text-sm font-extrabold flex items-center gap-2 shadow-xl"
+    class="btn-amber fixed left-4 bottom-20 sm:left-[calc(50%-240px)] lg:left-[104px] lg:bottom-7 z-30 rounded-full px-5 py-3.5 text-sm font-extrabold flex items-center gap-2 shadow-xl"
     style="box-shadow: 0 10px 26px -6px rgba(245, 166, 35, 0.45);">
     <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round">
       <path d="M12 5v14M5 12h14"></path>
@@ -487,25 +670,142 @@
       histCode: '',
       perfMonth: 'semua',
       perfCode: 'semua',
+      divRecvMonth: 'semua',
+      divRecvCode: '',
+      divRecvExpanded: null,
       pendDel: null,
       theme: 'dark'
     };
 
     try {
       const th = localStorage.getItem(THEME_KEY);
-      if (th === 'light' || th === 'dark') ui.theme = th;
+      if (th === 'light' || th === 'dark' || th === 'navy') ui.theme = th;
     } catch (e) {}
 
     let charts = {};
     let toastTimer = null;
 
+    // ===== SUPABASE CLOUD AUTO-SYNC (HP <-> Komputer) =====
+    const SB_URL = 'https://uepicfncceuqrrwpmvhr.supabase.co';
+    const SB_KEY = 'sb_publishable_ssO8zNbnxSJRdugEnPUVig_ziqJqEsO';
+    const SB_ROW_ID = 'main';
+    let cloudStatus = 'Menghubungkan...';
+    let cloudPushTimer = null;
+    let cloudBusy = false;
+
+    function sbHeaders(extra = {}) {
+      return {
+        'apikey': SB_KEY,
+        'Authorization': 'Bearer ' + SB_KEY,
+        'Content-Type': 'application/json',
+        ...extra
+      };
+    }
+
+    function updateCloudBadge() {
+      const el = document.getElementById('cloudSyncStatus');
+      if (el) el.textContent = cloudStatus;
+    }
+
+    function scheduleCloudPush() {
+      clearTimeout(cloudPushTimer);
+      cloudPushTimer = setTimeout(() => { cloudPush(false); }, 800);
+    }
+
+    async function cloudPush(showToastMsg = false) {
+      if (cloudBusy) return;
+      cloudBusy = true;
+      cloudStatus = 'Menyimpan ke cloud...';
+      updateCloudBadge();
+      try {
+        const res = await fetch(`${SB_URL}/rest/v1/jurnal_state?on_conflict=id`, {
+          method: 'POST',
+          headers: sbHeaders({ 'Prefer': 'resolution=merge-duplicates,return=minimal' }),
+          body: JSON.stringify({
+            id: SB_ROW_ID,
+            data: S,
+            updated_at: new Date().toISOString()
+          })
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        cloudStatus = 'Tersinkron • ' + new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+        if (showToastMsg) toast('Data tersimpan ke cloud!');
+      } catch (e) {
+        cloudStatus = 'Offline (tersimpan di HP)';
+        if (showToastMsg) toast('Gagal terhubung ke cloud');
+      } finally {
+        cloudBusy = false;
+        updateCloudBadge();
+      }
+    }
+
+    async function cloudPull(showToastMsg = false) {
+      if (cloudBusy) return;
+      cloudBusy = true;
+      cloudStatus = 'Sinkronisasi...';
+      updateCloudBadge();
+      try {
+        const res = await fetch(`${SB_URL}/rest/v1/jurnal_state?id=eq.${SB_ROW_ID}&select=data,updated_at`, {
+          method: 'GET',
+          headers: sbHeaders(),
+          cache: 'no-store'
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const rows = await res.json();
+        if (!Array.isArray(rows) || rows.length === 0 || !rows[0] || !rows[0].data) {
+          // Cloud masih kosong -> otomatis unggah data lokal saat ini agar komputer langsung dapat semuanya
+          cloudBusy = false;
+          await cloudPush(showToastMsg);
+          return;
+        }
+        const remote = rows[0].data;
+        const remoteTs = Number(remote._updatedAt || Date.parse(rows[0].updated_at || '') || 0);
+        const localTs = Number(S._updatedAt || 0);
+        const remoteTxLen = Array.isArray(remote.tx) ? remote.tx.length : 0;
+        const localTxLen = Array.isArray(S.tx) ? S.tx.length : 0;
+
+        if (Array.isArray(remote.tx) && (remoteTs > localTs || (localTs === 0 && remoteTxLen >= localTxLen))) {
+          S = { ...JSON.parse(JSON.stringify(DEFAULT_STATE)), ...remote };
+          S.dh = S.dh || {};
+          Object.keys(KNOWN_DIVS).forEach(code => {
+            if (!Array.isArray(S.dh[code]) || S.dh[code].length === 0) {
+              S.dh[code] = KNOWN_DIVS[code].map(x => ({ ...x }));
+            }
+          });
+          try { localStorage.setItem(LS_KEY, JSON.stringify(S)); } catch (e) {}
+          autoProcessMaturedDividends(false);
+          cloudStatus = 'Tersinkron • ' + new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+          render();
+          if (showToastMsg) toast('Data terbaru ditarik dari cloud!');
+        } else if (localTs > remoteTs) {
+          // Data lokal lebih baru -> kirim ke cloud agar perangkat lain ikut ter-update
+          cloudBusy = false;
+          await cloudPush(showToastMsg);
+          return;
+        } else {
+          cloudStatus = 'Tersinkron • ' + new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+          if (showToastMsg) toast('Data sudah paling baru');
+        }
+      } catch (e) {
+        cloudStatus = 'Offline (pakai data lokal)';
+        if (showToastMsg) toast('Cloud sedang offline');
+      } finally {
+        cloudBusy = false;
+        updateCloudBadge();
+      }
+    }
+
     function save() {
+      S._updatedAt = Date.now();
       try { localStorage.setItem(LS_KEY, JSON.stringify(S)); } catch (e) {}
+      scheduleCloudPush();
     }
 
     function applyTheme(t) {
       ui.theme = t;
       document.documentElement.setAttribute('data-theme', t);
+      const mt = document.querySelector('meta[name="theme-color"]');
+      if (mt) mt.setAttribute('content', t === 'navy' ? '#0A1D3D' : (t === 'light' ? '#F1F5F9' : '#0B1120'));
       try { localStorage.setItem(THEME_KEY, t); } catch (e) {}
     }
     applyTheme(ui.theme);
@@ -632,9 +932,16 @@
     }
 
     function logoBadge(code) {
-      const [c1, c2] = getLogoColors(code);
-      return `<div class="w-8 h-8 rounded-full flex items-center justify-center text-[10px] font-extrabold text-white shrink-0 shadow-sm"
-        style="background: linear-gradient(135deg, ${c1}, ${c2});">${esc(code.slice(0, 3))}</div>`;
+      const clean = String(code || '').trim().toUpperCase();
+      const [c1, c2] = getLogoColors(clean);
+      const url = `https://assets.stockbit.com/logos/companies/${encodeURIComponent(clean)}.png`;
+      return `<div class="w-8 h-8 rounded-full shrink-0 shadow-sm relative overflow-hidden flex items-center justify-center text-[10px] font-extrabold text-white"
+        style="background: linear-gradient(135deg, ${c1}, ${c2});">
+        <span>${esc(clean.slice(0, 3))}</span>
+        <img src="${url}" alt="${esc(clean)}" loading="lazy"
+          class="absolute inset-0 w-full h-full object-cover rounded-full"
+          onerror="this.remove()" />
+      </div>`;
     }
 
     function renderTopTabs() {
@@ -652,9 +959,9 @@
     }
 
     function renderSubTabs() {
-      const list = ['Posisi', 'Dividen'];
+      const list = ['Posisi', 'Dividen', 'Proyeksi'];
       return `
-        <div class="rounded-2xl p-1 mb-3 grid grid-cols-2 gap-1" style="background: var(--subtab-bg);">
+        <div class="rounded-2xl p-1 mb-3 grid grid-cols-3 gap-1" style="background: var(--subtab-bg);">
           ${list.map(s => `<button type="button" data-sub-tab="${s}" class="sub-tab text-xs font-semibold py-2 rounded-xl ${ui.subTab === s ? 'active' : ''}">${s}</button>`).join('')}
         </div>
       `;
@@ -684,13 +991,31 @@
           <div class="kpi-cell">
             <div class="flex items-start justify-between gap-1">
               <div class="text-[10px] font-bold uppercase tracking-wider muted leading-tight">Proyeksi Dividen<br/>12 Bulan</div>
-              <button type="button" data-sub-tab="Dividen" class="chip-amber text-[10px] font-bold px-2 py-0.5 rounded-lg shrink-0">Detail</button>
+              <button type="button" data-sub-tab="Proyeksi" class="chip-amber text-[10px] font-bold px-2 py-0.5 rounded-lg shrink-0">Detail</button>
             </div>
-            <div class="kpi-val mt-1">${fmtRp(c.projDiv12)}</div>
+            <div class="kpi-val mt-1" style="color: var(--amber);">${fmtRp(c.projDiv12)}</div>
           </div>
         </div>
       `;
     }
+
+    const IDX_NAMES = {
+      BBRI: 'Bank Rakyat Indonesia (Persero) Tbk.',
+      BMRI: 'Bank Mandiri (Persero) Tbk.',
+      ADRO: 'Alamtri Resources Indonesia Tbk.',
+      AADI: 'Adaro Andalan Indonesia Tbk.',
+      BBNI: 'Bank Negara Indonesia (Persero) Tbk.',
+      BBCA: 'Bank Central Asia Tbk.',
+      ASII: 'Astra International Tbk.',
+      TLKM: 'Telkom Indonesia (Persero) Tbk.',
+      BFIN: 'BFI Finance Indonesia Tbk.',
+      ELSA: 'Elnusa Tbk.',
+      PTBA: 'Bukit Asam Tbk.',
+      ITMG: 'Indo Tambangraya Megah Tbk.',
+      UNTR: 'United Tractors Tbk.',
+      ICBP: 'Indofood CBP Sukses Makmur Tbk.',
+      INDF: 'Indofood Sukses Makmur Tbk.'
+    };
 
     function renderHoldingsPosisi(c) {
       let rows = [...c.hold];
@@ -706,30 +1031,79 @@
 
       const listHtml = rows.length ? rows.map(x => {
         const isOpen = ui.expanded === x.code;
+        const freq = Object.keys((c.per && c.per[x.code]) || {}).length;
+        const freqLabel = freq > 0 ? `${freq}x` : '-';
+        const compName = IDX_NAMES[x.code] || (S.val && S.val[x.code] && S.val[x.code].sector) || 'Saham IDX';
+        const wClamped = Math.max(0, Math.min(100, x.weight));
         return `
           <div class="hold-row">
-            <div class="hold-row-grid" data-expand="${esc(x.code)}">
-              <div class="flex items-center gap-2 min-w-0">
-                ${logoBadge(x.code)}
-                <div class="min-w-0">
-                  <div class="cell-main text-[12.5px] font-extrabold flex items-center gap-0.5 truncate">
-                    ${esc(x.code)}
-                    <svg class="w-3 h-3 dim transition-transform ${isOpen ? 'rotate-180' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m6 9 6 6 6-6"/></svg>
+            <!-- Mobile Row (4 kolom, tetap seperti biasa) -->
+            <div class="hold-mob-only">
+              <div class="hold-row-grid" data-expand="${esc(x.code)}">
+                <div class="flex items-center gap-2 min-w-0">
+                  ${logoBadge(x.code)}
+                  <div class="min-w-0">
+                    <div class="cell-main text-[12.5px] font-extrabold flex items-center gap-0.5 truncate">
+                      ${esc(x.code)}
+                      <svg class="w-3 h-3 dim transition-transform ${isOpen ? 'rotate-180' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m6 9 6 6 6-6"/></svg>
+                    </div>
+                    <div class="cell-sub text-[10.5px] muted tabular">${fmtNum(x.lots)} lot</div>
                   </div>
-                  <div class="cell-sub text-[10.5px] muted tabular">${fmtNum(x.lots)} lot</div>
+                </div>
+                <div class="text-right min-w-0">
+                  <div class="cell-main text-[12px] font-bold tabular whitespace-nowrap">${fmtRp(x.last)}</div>
+                  <div class="cell-sub text-[10.5px] muted tabular whitespace-nowrap">${fmtRp(x.avg)}</div>
+                </div>
+                <div class="text-right min-w-0">
+                  <div class="cell-main text-[12px] font-bold tabular whitespace-nowrap">${fmtRp(x.mv)}</div>
+                  <div class="cell-sub text-[10.5px] muted tabular whitespace-nowrap">${fmtRp(x.cost)}</div>
+                </div>
+                <div class="text-right min-w-0">
+                  <div class="cell-main text-[12px] font-bold tabular whitespace-nowrap ${cls(x.pl)}">${fmtRp(x.pl)}</div>
+                  <div class="cell-sub text-[10.5px] font-bold tabular whitespace-nowrap ${cls(x.pl)}">${fmtPct(x.plp)}</div>
                 </div>
               </div>
-              <div class="text-right min-w-0">
-                <div class="cell-main text-[12px] font-bold tabular whitespace-nowrap">${fmtRp(x.last)}</div>
-                <div class="cell-sub text-[10.5px] muted tabular whitespace-nowrap">${fmtRp(x.avg)}</div>
-              </div>
-              <div class="text-right min-w-0">
-                <div class="cell-main text-[12px] font-bold tabular whitespace-nowrap">${fmtRp(x.mv)}</div>
-                <div class="cell-sub text-[10.5px] muted tabular whitespace-nowrap">${fmtRp(x.cost)}</div>
-              </div>
-              <div class="text-right min-w-0">
-                <div class="cell-main text-[12px] font-bold tabular whitespace-nowrap ${cls(x.pl)}">${fmtRp(x.pl)}</div>
-                <div class="cell-sub text-[10.5px] font-bold tabular whitespace-nowrap ${cls(x.pl)}">${fmtPct(x.plp)}</div>
+            </div>
+            <!-- Desktop Row (7 kolom sesuai referensi) -->
+            <div class="hold-desk-only">
+              <div class="hold-row-grid-desk" data-expand="${esc(x.code)}">
+                <div class="flex items-center gap-3 min-w-0">
+                  ${logoBadge(x.code)}
+                  <div class="min-w-0">
+                    <div class="text-[13.5px] font-extrabold flex items-center gap-1 truncate">
+                      ${esc(x.code)}
+                      <svg class="w-3 h-3 dim transition-transform ${isOpen ? 'rotate-180' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m6 9 6 6 6-6"/></svg>
+                    </div>
+                    <div class="text-[11px] muted truncate">${esc(compName)}</div>
+                  </div>
+                </div>
+                <div class="text-right min-w-0">
+                  <div class="text-[13px] font-bold tabular whitespace-nowrap">${fmtNum(x.lots)} Lot</div>
+                  <div class="mt-1 flex items-center justify-end gap-1.5">
+                    <div class="desk-weight-bar"><span style="width:${wClamped.toFixed(1)}%;"></span></div>
+                    <span class="text-[11px] muted tabular">${x.weight.toFixed(1).replace('.', ',')}%</span>
+                  </div>
+                </div>
+                <div class="text-right min-w-0">
+                  <div class="text-[13px] font-bold tabular whitespace-nowrap">${fmtRp(x.last)}</div>
+                  <div class="text-[11px] muted tabular whitespace-nowrap">${fmtRp(x.avg)}</div>
+                </div>
+                <div class="text-right min-w-0">
+                  <div class="text-[13px] font-bold tabular whitespace-nowrap">${fmtRp(x.mv)}</div>
+                  <div class="text-[11px] muted tabular whitespace-nowrap">${fmtRp(x.cost)}</div>
+                </div>
+                <div class="text-right min-w-0">
+                  <div class="text-[13px] font-bold tabular whitespace-nowrap">${x.annualDiv > 0 ? fmtRp(x.annualDiv) : 'Rp 0'}</div>
+                  <div class="text-[11px] muted tabular whitespace-nowrap">${freqLabel}</div>
+                </div>
+                <div class="text-right min-w-0">
+                  <div class="text-[13px] font-bold tabular whitespace-nowrap">${x.divYield.toFixed(2).replace('.', ',')}%</div>
+                  <div class="text-[11px] muted tabular whitespace-nowrap">${x.yoc.toFixed(2).replace('.', ',')}%</div>
+                </div>
+                <div class="text-right min-w-0">
+                  <div class="text-[13px] font-bold tabular whitespace-nowrap ${cls(x.pl)}">${fmtRp(x.pl)}</div>
+                  <div class="text-[11px] font-bold tabular whitespace-nowrap ${cls(x.pl)}">${fmtPct(x.plp)}</div>
+                </div>
               </div>
             </div>
             ${isOpen ? `
@@ -822,11 +1196,24 @@
 
         <!-- Holdings Table Card -->
         <div class="card rounded-2xl overflow-hidden">
-          <div class="hold-row-grid text-[10px] font-semibold muted border-b cursor-default" style="border-color: var(--border); background: var(--bg-card-2);">
-            <div>Saham<br/><span class="dim font-normal">Lot</span></div>
-            <div class="text-right">Harga<br/><span class="dim font-normal">Avg cost</span></div>
-            <div class="text-right">Nilai pasar<br/><span class="dim font-normal">Invested</span></div>
-            <div class="text-right">Potensi P/L<br/><span class="dim font-normal">P/L %</span></div>
+          <div class="hold-mob-only">
+            <div class="hold-row-grid text-[10px] font-semibold muted border-b cursor-default" style="border-color: var(--border); background: var(--bg-card-2);">
+              <div>Saham<br/><span class="dim font-normal">Lot</span></div>
+              <div class="text-right">Harga<br/><span class="dim font-normal">Avg cost</span></div>
+              <div class="text-right">Nilai pasar<br/><span class="dim font-normal">Invested</span></div>
+              <div class="text-right">Potensi P/L<br/><span class="dim font-normal">P/L %</span></div>
+            </div>
+          </div>
+          <div class="hold-desk-only">
+            <div class="hold-row-grid-desk hold-desk-head text-[11px] font-semibold muted">
+              <div><span style="color:#F59E0B;">Asset</span><br/><span class="dim font-normal">Perusahaan</span></div>
+              <div class="text-right">Lot<br/><span class="dim font-normal">Bobot</span></div>
+              <div class="text-right">Harga terakhir<br/><span class="dim font-normal">Avg cost</span></div>
+              <div class="text-right">Nilai pasar<br/><span class="dim font-normal">Invested</span></div>
+              <div class="text-right">Dividen TTM<br/><span class="dim font-normal">Frekuensi</span></div>
+              <div class="text-right">Yield<br/><span class="dim font-normal">YoC</span></div>
+              <div class="text-right">Potensi P/L<br/><span class="dim font-normal">P/L %</span></div>
+            </div>
           </div>
           <div>${listHtml}</div>
         </div>
@@ -844,7 +1231,126 @@
       return fmtRp(n);
     }
 
-    function renderHoldingsDividen(c) {
+    function renderHoldingsDividenDiterima(c) {
+      const yocRecv = c.inv > 0 ? ((c.totalDv / c.inv) * 100).toFixed(2).replace('.', ',') : '0,00';
+      const avgMonthlyRecv = c.totalDv / 12;
+      const divRecvMonths = [...new Set(c.divs.map(d => (d.date || '').slice(0, 7)).filter(Boolean))].sort((a, b) => b.localeCompare(a));
+      const divRecvCodes = [...new Set(c.divs.map(d => d.code))].sort();
+      const qDivCode = (ui.divRecvCode || '').trim().toUpperCase();
+      const filteredDivs = c.divs.filter(d => {
+        if (ui.divRecvMonth !== 'semua' && (d.date || '').slice(0, 7) !== ui.divRecvMonth) return false;
+        if (qDivCode && !d.code.toUpperCase().includes(qDivCode)) return false;
+        return true;
+      });
+      const filteredDivTotal = filteredDivs.reduce((s, d) => s + d.amt, 0);
+      const hasDivRecvFilter = ui.divRecvMonth !== 'semua' || qDivCode !== '';
+      const MN_DIV = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+      const fmtYmLabel = ym => {
+        const [yy, mm] = ym.split('-');
+        const idx = Math.max(0, Math.min(11, parseInt(mm, 10) - 1));
+        return `${MN_DIV[idx]} ${yy}`;
+      };
+
+      const recvByCode = {};
+      filteredDivs.forEach(d => {
+        if (!recvByCode[d.code]) recvByCode[d.code] = { total: 0, count: 0, lastDate: d.date, items: [] };
+        recvByCode[d.code].total += d.amt;
+        recvByCode[d.code].count += 1;
+        recvByCode[d.code].items.push(d);
+        if (d.date > recvByCode[d.code].lastDate) recvByCode[d.code].lastDate = d.date;
+      });
+      Object.values(recvByCode).forEach(info => {
+        info.items.sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.id || 0) - (a.id || 0));
+      });
+      const recvEntries = Object.entries(recvByCode).sort((a, b) =>
+        (b[1].lastDate || '').localeCompare(a[1].lastDate || '') || b[1].total - a[1].total
+      );
+
+      return `
+        <div class="grid grid-cols-2 gap-2.5 mb-3">
+          <div class="card rounded-2xl p-3.5 min-w-0">
+            <div class="text-[10px] font-bold uppercase tracking-wider muted">Dividen Diterima</div>
+            <div class="text-[17px] sm:text-xl font-extrabold tabular mt-1.5 up whitespace-nowrap overflow-hidden text-ellipsis">${fmtRp(c.totalDv)}</div>
+            <div class="text-[10.5px] muted tabular mt-1 truncate">${c.divs.length}x cair &bull; ${Object.keys(c.divs.reduce((m, d) => (m[d.code]=1, m), {})).length} saham</div>
+          </div>
+          <div class="card rounded-2xl p-3.5 min-w-0">
+            <div class="text-[10px] font-bold uppercase tracking-wider muted">Yield on Cost</div>
+            <div class="text-[17px] sm:text-xl font-extrabold tabular mt-1.5 whitespace-nowrap" style="color: var(--cyan);">${yocRecv}%</div>
+            <div class="text-[10.5px] muted tabular mt-1 truncate">Rata-rata ${fmtRpShort(avgMonthlyRecv)}/bln</div>
+          </div>
+        </div>
+
+        <!-- Dividen Diterima (Detail Expandable) -->
+        <div class="card rounded-2xl p-4 mb-3">
+          <div class="flex items-center justify-between gap-2 mb-2.5">
+            <div>
+              <h2 class="text-sm font-extrabold">Dividen Diterima</h2>
+              <p class="text-[11px] muted tabular">${hasDivRecvFilter ? `Hasil filter: <b class="up">${fmtRp(filteredDivTotal)}</b> &bull; ${filteredDivs.length}x cair` : `Total: <b class="up">${fmtRp(c.totalDv)}</b> &bull; Yield on cost: ${yocRecv}%`}</p>
+            </div>
+            <button type="button" data-quick-tx="dividen:" class="chip-amber text-[11px] font-bold px-2.5 py-1 rounded-lg">+ Catat</button>
+          </div>
+          ${c.divs.length ? `
+            <div class="flex items-center gap-2 mb-2.5">
+              <div class="relative flex-1 min-w-0">
+                <svg class="w-3.5 h-3.5 muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                <input type="text" id="divRecvSearch" list="divRecvCodeList" value="${esc(ui.divRecvCode || '')}" placeholder="Cari saham..."
+                  class="inp w-full rounded-xl pl-8 pr-2.5 py-1.5 text-xs font-semibold uppercase" />
+                <datalist id="divRecvCodeList">
+                  ${divRecvCodes.map(cd => `<option value="${esc(cd)}"></option>`).join('')}
+                </datalist>
+              </div>
+              <select id="divRecvMonthSel" class="inp rounded-xl px-2.5 py-1.5 text-xs font-semibold max-w-[140px]">
+                <option value="semua" ${ui.divRecvMonth === 'semua' ? 'selected' : ''}>Semua Bulan</option>
+                ${divRecvMonths.map(ym => `<option value="${esc(ym)}" ${ui.divRecvMonth === ym ? 'selected' : ''}>${esc(fmtYmLabel(ym))}</option>`).join('')}
+              </select>
+              ${hasDivRecvFilter ? `<button type="button" id="divRecvResetBtn" class="card-2 text-[11px] font-bold px-2.5 py-1.5 rounded-xl shrink-0">Reset</button>` : ''}
+            </div>
+          ` : ''}
+          ${recvEntries.length ? `
+            <div class="space-y-2">
+              ${recvEntries.map(([code, info]) => {
+                const isOpen = ui.divRecvExpanded === code;
+                return `
+                <div class="card-2 rounded-xl overflow-hidden">
+                  <div class="px-3 py-2.5 flex items-center justify-between gap-2 cursor-pointer" data-div-recv-expand="${esc(code)}">
+                    <div class="flex items-center gap-2 min-w-0">
+                      ${logoBadge(code)}
+                      <div class="min-w-0">
+                        <div class="text-xs font-extrabold flex items-center gap-1">
+                          ${esc(code)}
+                          <svg class="w-3.5 h-3.5 dim transition-transform ${isOpen ? 'rotate-180' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m6 9 6 6 6-6"/></svg>
+                        </div>
+                        <div class="text-[10.5px] muted tabular">${info.count}x cair &bull; terakhir ${esc(info.lastDate)}</div>
+                      </div>
+                    </div>
+                    <div class="text-right shrink-0">
+                      <div class="text-xs font-extrabold up tabular">${fmtRp(info.total)}</div>
+                      <span class="up-pill text-[9.5px] font-bold px-1.5 py-0.5 rounded-full">&checkmark; Diterima</span>
+                    </div>
+                  </div>
+                  ${isOpen ? `
+                    <div class="px-3 pb-2.5 pt-1 border-t space-y-1.5" style="border-color: var(--border);">
+                      ${info.items.map(it => `
+                        <div class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs" style="background: var(--bg-input); border: 1px solid var(--border);">
+                          <div class="min-w-0">
+                            <div class="font-bold tabular">${esc(it.date || '-')}</div>
+                            ${it.note ? `<div class="text-[10px] muted truncate">${esc(it.note)}</div>` : ''}
+                          </div>
+                          <div class="font-extrabold up tabular whitespace-nowrap">${fmtRp(it.amt)}</div>
+                        </div>
+                      `).join('')}
+                    </div>
+                  ` : ''}
+                </div>
+              `;
+              }).join('')}
+            </div>
+          ` : `<div class="text-xs muted py-2 text-center">${hasDivRecvFilter ? 'Tidak ada dividen diterima yang cocok dengan filter.' : 'Dividen akan masuk <b>otomatis</b> ke sini begitu tanggal pembagiannya tiba (tidak perlu klik Terima).'}</div>`}
+        </div>
+      `;
+    }
+
+    function renderHoldingsProyeksi(c) {
       const mx = Math.max(1, ...c.divMonths.map(x => x.sum));
       const yocRecv = c.inv > 0 ? ((c.totalDv / c.inv) * 100).toFixed(2).replace('.', ',') : '0,00';
       const yocProj = c.inv > 0 ? ((c.projDiv12 / c.inv) * 100).toFixed(1).replace('.', ',') : '0,0';
@@ -860,15 +1366,40 @@
       const chartAvg = chartTotal / 12;
       const chartYoc = isRecvMode ? yocRecv : yocProj;
 
-      // Kelompokkan dividen yang SUDAH diterima berdasarkan kode saham
+      // Opsi filter bulan & kode saham untuk Dividen Diterima
+      const divRecvMonths = [...new Set(c.divs.map(d => (d.date || '').slice(0, 7)).filter(Boolean))].sort((a, b) => b.localeCompare(a));
+      const divRecvCodes = [...new Set(c.divs.map(d => d.code))].sort();
+      const qDivCode = (ui.divRecvCode || '').trim().toUpperCase();
+      const filteredDivs = c.divs.filter(d => {
+        if (ui.divRecvMonth !== 'semua' && (d.date || '').slice(0, 7) !== ui.divRecvMonth) return false;
+        if (qDivCode && !d.code.toUpperCase().includes(qDivCode)) return false;
+        return true;
+      });
+      const filteredDivTotal = filteredDivs.reduce((s, d) => s + d.amt, 0);
+      const hasDivRecvFilter = ui.divRecvMonth !== 'semua' || qDivCode !== '';
+      const MN_DIV = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+      const fmtYmLabel = ym => {
+        const [yy, mm] = ym.split('-');
+        const idx = Math.max(0, Math.min(11, parseInt(mm, 10) - 1));
+        return `${MN_DIV[idx]} ${yy}`;
+      };
+
+      // Kelompokkan dividen yang SUDAH diterima berdasarkan kode saham (sesuai filter)
       const recvByCode = {};
-      c.divs.forEach(d => {
-        if (!recvByCode[d.code]) recvByCode[d.code] = { total: 0, count: 0, lastDate: d.date };
+      filteredDivs.forEach(d => {
+        if (!recvByCode[d.code]) recvByCode[d.code] = { total: 0, count: 0, lastDate: d.date, items: [] };
         recvByCode[d.code].total += d.amt;
         recvByCode[d.code].count += 1;
+        recvByCode[d.code].items.push(d);
         if (d.date > recvByCode[d.code].lastDate) recvByCode[d.code].lastDate = d.date;
       });
-      const recvEntries = Object.entries(recvByCode).sort((a, b) => b[1].total - a[1].total);
+      Object.values(recvByCode).forEach(info => {
+        info.items.sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.id || 0) - (a.id || 0));
+      });
+      // Urutkan saham berdasarkan tanggal dividen terbaru paling atas
+      const recvEntries = Object.entries(recvByCode).sort((a, b) =>
+        (b[1].lastDate || '').localeCompare(a[1].lastDate || '') || b[1].total - a[1].total
+      );
       const isReceived = (code, ym) => c.divs.some(d => d.code === code && d.date && d.date.slice(0, 7) === ym);
 
       // Legend warna tiap saham untuk stacked bar chart
@@ -941,7 +1472,7 @@
           <div class="flex items-center justify-between gap-1.5 text-[11px] sm:text-xs font-bold tabular pb-3 mb-2 border-b overflow-x-auto no-scroll" style="border-color: var(--border);">
             <span class="inline-flex items-center gap-1.5 whitespace-nowrap">
               <span class="w-2 h-2 rounded-full shrink-0" style="background: #F59E0B;"></span>
-              <span>${fmtRpCompact(chartTotal)}</span>
+              <span>${fmtRp(chartTotal)}</span>
             </span>
             <span class="dim">|</span>
             <span class="whitespace-nowrap">
@@ -970,36 +1501,6 @@
 
           ${legendHtml}
           <p class="text-[10px] muted mt-2">Diperbarui: ${esc(S.dhAt || 'Otomatis')}</p>
-        </div>
-
-        <!-- Dividen Diterima -->
-        <div class="card rounded-2xl p-4 mb-3">
-          <div class="flex items-center justify-between gap-2 mb-2.5">
-            <div>
-              <h2 class="text-sm font-extrabold">Dividen Diterima</h2>
-              <p class="text-[11px] muted tabular">Total: <b class="up">${fmtRp(c.totalDv)}</b> &bull; Yield on cost: ${yocRecv}%</p>
-            </div>
-            <button type="button" data-quick-tx="dividen:" class="chip-amber text-[11px] font-bold px-2.5 py-1 rounded-lg">+ Catat</button>
-          </div>
-          ${recvEntries.length ? `
-            <div class="space-y-2">
-              ${recvEntries.map(([code, info]) => `
-                <div class="card-2 rounded-xl px-3 py-2.5 flex items-center justify-between gap-2">
-                  <div class="flex items-center gap-2 min-w-0">
-                    ${logoBadge(code)}
-                    <div class="min-w-0">
-                      <div class="text-xs font-extrabold">${esc(code)}</div>
-                      <div class="text-[10.5px] muted tabular">${info.count}x cair &bull; terakhir ${esc(info.lastDate)}</div>
-                    </div>
-                  </div>
-                  <div class="text-right shrink-0">
-                    <div class="text-xs font-extrabold up tabular">${fmtRp(info.total)}</div>
-                    <span class="up-pill text-[9.5px] font-bold px-1.5 py-0.5 rounded-full">&checkmark; Diterima</span>
-                  </div>
-                </div>
-              `).join('')}
-            </div>
-          ` : `<div class="text-xs muted py-2 text-center">Dividen akan masuk <b>otomatis</b> ke sini begitu tanggal pembagiannya tiba (tidak perlu klik Terima).</div>`}
         </div>
 
         <!-- Rincian Jadwal Bulanan -->
@@ -1374,7 +1875,7 @@
           <div class="p-4 flex items-center justify-between" style="border-color: var(--border);">
             <div>
               <div class="text-sm font-bold">Tema Tampilan</div>
-              <div class="text-[11px] muted">Saat ini: ${ui.theme === 'dark' ? 'Midnight Terminal (Gelap)' : 'Navy Ledger (Terang)'}</div>
+              <div class="text-[11px] muted">Saat ini: ${ui.theme === 'dark' ? 'Midnight (Gelap)' : (ui.theme === 'navy' ? 'Biru Navy' : 'Terang')}</div>
             </div>
             <button type="button" id="toggleThemeBtn" class="chip-amber text-xs font-bold px-3 py-1.5 rounded-xl">
               ${ui.theme === 'dark' ? 'Mode Terang' : 'Mode Gelap'}
@@ -1386,6 +1887,13 @@
               <div class="text-[11px] muted">Tempel daftar harga massal / edit cepat</div>
             </div>
             <button type="button" id="menuPriceBtn" class="card-2 text-xs font-bold px-3 py-1.5 rounded-xl">Buka</button>
+          </div>
+          <div class="p-4 flex items-center justify-between" style="border-color: var(--border);">
+            <div>
+              <div class="text-sm font-bold">Sinkron Cloud Otomatis</div>
+              <div id="cloudSyncStatus" class="text-[11px] muted">${esc(cloudStatus)}</div>
+            </div>
+            <button type="button" id="manualSyncBtn" class="chip-amber text-xs font-bold px-3 py-1.5 rounded-xl">Sinkron</button>
           </div>
           <div class="p-4 flex items-center justify-between" style="border-color: var(--border);">
             <div>
@@ -1574,16 +2082,7 @@
             },
             plugins: {
               legend: { display: false },
-              tooltip: {
-                callbacks: {
-                  title: items => items.length ? c.divMonths[items[0].dataIndex].label : '',
-                  label: ctx => ctx.parsed.y > 0 ? ` ${ctx.dataset.label}: ${fmtRp(ctx.parsed.y)}` : null,
-                  footer: items => {
-                    const tot = items.reduce((s, i) => s + (i.parsed.y || 0), 0);
-                    return tot > 0 ? `Total: ${fmtRp(tot)}` : '';
-                  }
-                }
-              }
+              tooltip: { enabled: false }
             },
             scales: {
               x: {
@@ -1735,9 +2234,10 @@
           </div>
           <div class="card rounded-2xl p-2 mb-3 flex items-center justify-between gap-2">
             <span class="text-xs font-semibold muted pl-1.5">Tema Tampilan</span>
-            <div class="grid grid-cols-2 gap-1 p-1 rounded-xl" style="background: var(--bg-input);">
-              <button type="button" data-set-theme="dark" class="text-xs font-bold px-3 py-1.5 rounded-lg transition-all ${ui.theme === 'dark' ? 'chip-amber' : 'muted'}">Midnight</button>
-              <button type="button" data-set-theme="light" class="text-xs font-bold px-3 py-1.5 rounded-lg transition-all ${ui.theme === 'light' ? 'chip-amber' : 'muted'}">Navy</button>
+            <div class="grid grid-cols-3 gap-1 p-1 rounded-xl" style="background: var(--bg-input);">
+              <button type="button" data-set-theme="dark" class="text-[11px] font-bold px-2.5 py-1.5 rounded-lg transition-all ${ui.theme === 'dark' ? 'chip-amber' : 'muted'}">Midnight</button>
+              <button type="button" data-set-theme="navy" class="text-[11px] font-bold px-2.5 py-1.5 rounded-lg transition-all ${ui.theme === 'navy' ? 'chip-amber' : 'muted'}">Navy</button>
+              <button type="button" data-set-theme="light" class="text-[11px] font-bold px-2.5 py-1.5 rounded-lg transition-all ${ui.theme === 'light' ? 'chip-amber' : 'muted'}">Terang</button>
             </div>
           </div>
           ${renderRingkasan(c)}
@@ -1747,7 +2247,9 @@
         if (ui.topTab === 'Holdings') {
           html += renderSubTabs();
           if (ui.subTab === 'Dividen') {
-            html += renderHoldingsDividen(c);
+            html += renderHoldingsDividenDiterima(c);
+          } else if (ui.subTab === 'Proyeksi') {
+            html += renderHoldingsProyeksi(c);
           } else {
             html += renderKpi2x2(c);
             html += renderHoldingsPosisi(c);
@@ -1767,7 +2269,7 @@
 
       document.getElementById('app').innerHTML = html;
 
-      document.querySelectorAll('#bottomNav .nav-btn').forEach(btn => {
+      document.querySelectorAll('#bottomNav .nav-btn, #desktopSidebar .desk-nav-btn[data-nav]').forEach(btn => {
         btn.classList.toggle('active', btn.dataset.nav === ui.nav);
       });
 
@@ -1847,7 +2349,7 @@
         btn.addEventListener('click', () => { ui.nav = 'portofolio'; ui.topTab = 'Holdings'; ui.subTab = btn.dataset.subTab; render(); });
       });
       document.querySelectorAll('[data-nav]').forEach(btn => {
-        if (btn.closest('#bottomNav')) return;
+        if (btn.closest('#bottomNav') || btn.closest('#desktopSidebar')) return;
         btn.addEventListener('click', () => { ui.nav = btn.dataset.nav; render(); });
       });
       document.querySelectorAll('[data-expand]').forEach(el => {
@@ -1994,7 +2496,12 @@
       });
 
       const themeBtn = document.getElementById('toggleThemeBtn');
-      if (themeBtn) themeBtn.addEventListener('click', () => { applyTheme(ui.theme === 'dark' ? 'light' : 'dark'); render(); });
+      if (themeBtn) themeBtn.addEventListener('click', () => { const order = ['dark', 'navy', 'light']; const next = order[(order.indexOf(ui.theme) + 1) % order.length]; applyTheme(next); render(); });
+
+      const manualSyncBtn = document.getElementById('manualSyncBtn');
+      if (manualSyncBtn) {
+        manualSyncBtn.addEventListener('click', () => cloudPull(true));
+      }
 
       const expBtn = document.getElementById('exportJsonBtn');
       if (expBtn) {
@@ -2040,6 +2547,39 @@
         });
       });
 
+      const divRecvMonthSel = document.getElementById('divRecvMonthSel');
+      if (divRecvMonthSel) {
+        divRecvMonthSel.addEventListener('change', e => {
+          ui.divRecvMonth = e.target.value;
+          render();
+        });
+      }
+      const divRecvSearch = document.getElementById('divRecvSearch');
+      if (divRecvSearch) {
+        divRecvSearch.addEventListener('input', e => {
+          ui.divRecvCode = e.target.value;
+          const pos = e.target.selectionStart;
+          render();
+          const inp = document.getElementById('divRecvSearch');
+          if (inp) { inp.focus(); try { inp.setSelectionRange(pos, pos); } catch(_) {} }
+        });
+      }
+      const divRecvResetBtn = document.getElementById('divRecvResetBtn');
+      if (divRecvResetBtn) {
+        divRecvResetBtn.addEventListener('click', () => {
+          ui.divRecvMonth = 'semua';
+          ui.divRecvCode = '';
+          render();
+        });
+      }
+      document.querySelectorAll('[data-div-recv-expand]').forEach(el => {
+        el.addEventListener('click', () => {
+          const code = el.dataset.divRecvExpand;
+          ui.divRecvExpanded = ui.divRecvExpanded === code ? null : code;
+          render();
+        });
+      });
+
       const modeSel = document.getElementById('divChartModeSel');
       if (modeSel) modeSel.addEventListener('change', e => { ui.divChartMode = e.target.value; render(); });
 
@@ -2065,9 +2605,18 @@
     }
 
     // Static listeners
-    document.querySelectorAll('#bottomNav .nav-btn').forEach(btn => {
+    document.querySelectorAll('#bottomNav .nav-btn, #desktopSidebar .desk-nav-btn[data-nav]').forEach(btn => {
       btn.addEventListener('click', () => { ui.nav = btn.dataset.nav; render(); });
     });
+    const deskThemeBtn = document.getElementById('deskThemeToggle');
+    if (deskThemeBtn) {
+      deskThemeBtn.addEventListener('click', () => {
+        const order = ['dark', 'navy', 'light'];
+        const next = order[(order.indexOf(ui.theme) + 1) % order.length];
+        applyTheme(next);
+        render();
+      });
+    }
     document.getElementById('fabBtn').addEventListener('click', () => openTxModal('beli'));
     document.getElementById('closeTxModal').addEventListener('click', closeTxModal);
     document.getElementById('cancelTxBtn').addEventListener('click', closeTxModal);
@@ -2598,9 +3147,13 @@
       toast('Gambar diunduh (siap dibagikan dari galeri)');
     });
 
-    // Init (otomatis masukkan dividen yang sudah cair)
+    // Init (otomatis masukkan dividen yang sudah cair & sinkron cloud Supabase)
     autoProcessMaturedDividends(false);
     render();
+    cloudPull(false);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') cloudPull(false);
+    });
   </script>
 </body>
 </html>
