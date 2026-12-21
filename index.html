@@ -454,7 +454,7 @@
   <div id="txModal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-40 hidden items-end sm:items-center justify-center">
     <div class="card w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 max-h-[92vh] overflow-y-auto">
       <div class="flex items-center justify-between mb-4">
-        <h3 class="text-base font-extrabold">Catat Transaksi Saham</h3>
+        <h3 id="txModalTitle" class="text-base font-extrabold">Catat Transaksi Saham</h3>
         <button type="button" id="closeTxModal" class="text-xs font-semibold px-2.5 py-1 rounded-lg muted hover:opacity-80">Tutup</button>
       </div>
       <div class="grid grid-cols-3 gap-2 mb-4" id="txTypeSeg">
@@ -502,7 +502,7 @@
         <div id="txErr" class="text-xs font-semibold dn hidden"></div>
         <div class="flex gap-2 pt-1">
           <button type="button" id="cancelTxBtn" class="card-2 flex-1 py-2.5 rounded-xl text-sm font-bold">Batal</button>
-          <button type="submit" class="btn-amber flex-[2] py-2.5 rounded-xl text-sm font-extrabold">Simpan Transaksi</button>
+          <button type="submit" id="txSubmitBtn" class="btn-amber flex-[2] py-2.5 rounded-xl text-sm font-extrabold">Simpan Transaksi</button>
         </div>
       </form>
     </div>
@@ -730,12 +730,16 @@
             updated_at: new Date().toISOString()
           })
         });
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        cloudStatus = 'Tersinkron • ' + new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+        if (!res.ok) {
+          let detail = '';
+          try { const j = await res.json(); detail = j.message || j.hint || ''; } catch (_) {}
+          throw new Error('HTTP ' + res.status + (detail ? ': ' + detail.slice(0, 60) : ''));
+        }
+        cloudStatus = 'Otomatis • ' + new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
         if (showToastMsg) toast('Data tersimpan ke cloud!');
       } catch (e) {
         const msg = e && e.message ? e.message : '';
-        cloudStatus = msg.startsWith('HTTP ') ? ('Gagal sinkron (' + msg + ')') : 'Offline (tersimpan lokal)';
+        cloudStatus = msg.startsWith('HTTP ') ? ('Gagal (' + msg + ')') : 'Offline (tersimpan lokal)';
         if (showToastMsg) toast(msg.startsWith('HTTP ') ? ('Gagal simpan cloud: ' + msg) : 'Gagal terhubung ke cloud');
       } finally {
         cloudBusy = false;
@@ -754,7 +758,11 @@
           headers: sbHeaders(),
           cache: 'no-store'
         });
-        if (!res.ok) throw new Error('HTTP ' + res.status);
+        if (!res.ok) {
+          let detail = '';
+          try { const j = await res.json(); detail = j.message || j.hint || ''; } catch (_) {}
+          throw new Error('HTTP ' + res.status + (detail ? ': ' + detail.slice(0, 60) : ''));
+        }
         const rows = await res.json();
         if (!Array.isArray(rows) || rows.length === 0 || !rows[0] || !rows[0].data) {
           // Cloud masih kosong -> otomatis unggah data lokal saat ini agar komputer langsung dapat semuanya
@@ -776,7 +784,7 @@
           });
           try { localStorage.setItem(LS_KEY, JSON.stringify(S)); } catch (e) {}
           autoProcessMaturedDividends(false);
-          cloudStatus = 'Tersinkron • ' + new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+          cloudStatus = 'Otomatis • ' + new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
           render();
           if (showToastMsg) toast('Data terbaru ditarik dari cloud!');
         } else if (localTs > remoteTs) {
@@ -785,12 +793,12 @@
           await cloudPush(showToastMsg);
           return;
         } else {
-          cloudStatus = 'Tersinkron • ' + new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+          cloudStatus = 'Otomatis • ' + new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
           if (showToastMsg) toast('Data sudah paling baru');
         }
       } catch (e) {
         const msg = e && e.message ? e.message : '';
-        cloudStatus = msg.startsWith('HTTP ') ? ('Gagal sinkron (' + msg + ')') : 'Offline (pakai data lokal)';
+        cloudStatus = msg.startsWith('HTTP ') ? ('Gagal (' + msg + ')') : 'Offline (pakai data lokal)';
         if (showToastMsg) toast(msg.startsWith('HTTP ') ? ('Gagal tarik cloud: ' + msg) : 'Cloud sedang offline');
       } finally {
         cloudBusy = false;
@@ -1880,9 +1888,14 @@
                 </div>
                 ${x.note ? `<div class="text-[11px] muted truncate mt-0.5">${esc(x.note)}</div>` : ''}
               </div>
-              <button type="button" data-del-tx="${x.id}" class="text-[11px] font-bold px-2.5 py-1.5 rounded-lg shrink-0 ${ui.pendDel === x.id ? 'dn-pill' : 'card-2 muted'}">
-                ${ui.pendDel === x.id ? 'Yakin?' : 'Hapus'}
-              </button>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" data-edit-tx="${x.id}" class="chip-amber text-[11px] font-bold px-2.5 py-1.5 rounded-lg">
+                  Ubah
+                </button>
+                <button type="button" data-del-tx="${x.id}" class="text-[11px] font-bold px-2.5 py-1.5 rounded-lg ${ui.pendDel === x.id ? 'dn-pill' : 'card-2 muted'}">
+                  ${ui.pendDel === x.id ? 'Yakin?' : 'Hapus'}
+                </button>
+              </div>
             </div>
           `).join('') || '<div class="p-6 text-center text-xs muted">Tidak ada transaksi sesuai filter ini.</div>'}
         </div>
@@ -2384,7 +2397,12 @@
     }
 
     function openTxModal(type = 'beli', code = '') {
+      ui.editingTxId = null;
       ui.txType = type;
+      const tEl = document.getElementById('txModalTitle');
+      const sEl = document.getElementById('txSubmitBtn');
+      if (tEl) tEl.textContent = 'Catat Transaksi Saham';
+      if (sEl) sEl.textContent = 'Simpan Transaksi';
       document.getElementById('txDate').value = new Date().toISOString().slice(0, 10);
       document.getElementById('txCode').value = code;
       document.getElementById('txLot').value = '';
@@ -2400,7 +2418,33 @@
       m.classList.add('flex');
     }
 
+    function openEditTxModal(id) {
+      const x = S.tx.find(t => t.id === id);
+      if (!x) return;
+      ui.editingTxId = id;
+      ui.pendDel = null;
+      ui.txType = x.type;
+      const tEl = document.getElementById('txModalTitle');
+      const sEl = document.getElementById('txSubmitBtn');
+      if (tEl) tEl.textContent = 'Ubah Transaksi Saham';
+      if (sEl) sEl.textContent = 'Simpan Perubahan';
+      document.getElementById('txDate').value = x.date || new Date().toISOString().slice(0, 10);
+      document.getElementById('txCode').value = x.code || '';
+      document.getElementById('txLot').value = x.type === 'dividen' ? '' : (x.lot ?? '');
+      document.getElementById('txPrice').value = x.type === 'dividen' ? '' : (x.price ?? '');
+      document.getElementById('txFee').value = x.type === 'dividen' ? '' : (x.fee || '');
+      document.getElementById('txAmt').value = x.type === 'dividen' ? (x.amt ?? '') : '';
+      document.getElementById('txNote').value = x.note || '';
+      document.getElementById('txErr').classList.add('hidden');
+      syncTxTypeUI();
+      updateTxEst();
+      const m = document.getElementById('txModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
     function closeTxModal() {
+      ui.editingTxId = null;
       const m = document.getElementById('txModal');
       m.classList.add('hidden');
       m.classList.remove('flex');
@@ -2578,6 +2622,12 @@
       }
       const rhBtn = document.getElementById('resetHistFilterBtn');
       if (rhBtn) rhBtn.addEventListener('click', () => { ui.histFilter = 'semua'; ui.histMonth = 'semua'; ui.histCode = ''; render(); });
+      document.querySelectorAll('[data-edit-tx]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = parseInt(btn.dataset.editTx, 10);
+          openEditTxModal(id);
+        });
+      });
       document.querySelectorAll('[data-del-tx]').forEach(btn => {
         btn.addEventListener('click', () => {
           const id = parseInt(btn.dataset.delTx, 10);
@@ -2744,7 +2794,11 @@
       const note = document.getElementById('txNote').value.trim();
       if (!date || !code) { err.textContent = 'Isi tanggal dan kode saham.'; err.classList.remove('hidden'); return; }
 
-      const tx = { id: Date.now(), date, type: ui.txType, code, note };
+      const isEdit = ui.editingTxId !== null && ui.editingTxId !== undefined;
+      const existing = isEdit ? S.tx.find(t => t.id === ui.editingTxId) : null;
+      const tx = { id: existing ? existing.id : Date.now(), date, type: ui.txType, code, note };
+      if (existing && existing.auto && ui.txType === 'dividen') tx.auto = existing.auto;
+
       if (ui.txType === 'dividen') {
         tx.amt = parseFloat(document.getElementById('txAmt').value);
         if (!(tx.amt > 0)) { err.textContent = 'Masukkan nominal dividen.'; err.classList.remove('hidden'); return; }
@@ -2754,9 +2808,15 @@
         tx.fee = parseFloat(document.getElementById('txFee').value) || 0;
         if (!(tx.lot > 0) || !(tx.price > 0)) { err.textContent = 'Masukkan jumlah lot dan harga.'; err.classList.remove('hidden'); return; }
         if (ui.txType === 'jual') {
-          const p = calc().pos[code];
-          if (!p || p.sh < tx.lot * 100) {
-            err.textContent = `Lot jual melebihi kepemilikan (${p ? p.sh / 100 : 0} lot).`;
+          let availSh = 0;
+          S.tx.forEach(t => {
+            if (existing && t.id === existing.id) return;
+            if (t.code !== code) return;
+            if (t.type === 'beli') availSh += (t.lot || 0) * 100;
+            else if (t.type === 'jual') availSh -= (t.lot || 0) * 100;
+          });
+          if (availSh < tx.lot * 100 - 1e-6) {
+            err.textContent = `Lot jual melebihi kepemilikan (${Math.max(0, availSh / 100)} lot).`;
             err.classList.remove('hidden');
             return;
           }
@@ -2764,7 +2824,12 @@
         if (ui.txType === 'beli' && !S.px[code]) S.px[code] = tx.price;
       }
 
-      S.tx.push(tx);
+      if (existing) {
+        const idx = S.tx.findIndex(t => t.id === existing.id);
+        if (idx >= 0) S.tx[idx] = tx;
+      } else {
+        S.tx.push(tx);
+      }
       if (ui.txType === 'beli' && KNOWN_DIVS[code] && (!S.dh || !Array.isArray(S.dh[code]) || !S.dh[code].length)) {
         S.dh = S.dh || {};
         S.dh[code] = KNOWN_DIVS[code].map(x => ({ ...x }));
@@ -2772,7 +2837,7 @@
       save();
       closeTxModal();
       render();
-      toast(`Transaksi ${ui.txType.toUpperCase()} ${code} disimpan`);
+      toast(existing ? `Perubahan ${ui.txType.toUpperCase()} ${code} disimpan` : `Transaksi ${ui.txType.toUpperCase()} ${code} disimpan`);
       if (ui.txType === 'beli') {
         if (autoProcessMaturedDividends(true) > 0) render();
         ensureDividendForCode(code, true);
@@ -3301,6 +3366,11 @@
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') cloudPull(false);
     });
+    window.addEventListener('focus', () => cloudPull(false));
+    window.addEventListener('online', () => cloudPull(false));
+    setInterval(() => {
+      if (!document.hidden) cloudPull(false);
+    }, 10000);
   </script>
 </body>
 </html>
