@@ -334,6 +334,24 @@
       }
       .hold-desk-head:hover { background: var(--bg-card-2) !important; }
     }
+    .month-sep {
+      border-top: 2px solid #334155;
+    }
+    .month-sep-last {
+      border-bottom: 2px solid #334155;
+    }
+    [data-theme="light"] .month-sep {
+      border-top: 2px solid #94A3B8;
+    }
+    [data-theme="light"] .month-sep-last {
+      border-bottom: 2px solid #94A3B8;
+    }
+    [data-theme="navy"] .month-sep {
+      border-top: 2px solid #3B6CC0;
+    }
+    [data-theme="navy"] .month-sep-last {
+      border-bottom: 2px solid #3B6CC0;
+    }
   </style>
 </head>
 <body class="antialiased">
@@ -1606,11 +1624,11 @@
         <!-- Rincian Jadwal Bulanan -->
         <div class="card rounded-2xl p-4 mb-3">
           <h2 class="text-sm font-extrabold mb-2">Rincian Jadwal 12 Bulan</h2>
-          <div class="divide-y" style="border-color: var(--border);">
-            ${c.divMonths.map(m => `
-              <div class="py-2.5" style="border-color: var(--border);">
-                <div class="flex items-center justify-between">
-                  <span class="text-xs font-bold">${m.label}</span>
+          <div>
+            ${c.divMonths.map((m, idx) => `
+              <div class="${m.sum ? 'py-3' : 'py-2.5'} ${idx > 0 ? 'month-sep' : ''} ${idx === c.divMonths.length - 1 ? 'month-sep-last' : ''}">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-extrabold ${m.sum ? '' : 'muted'}">${m.label}</span>
                   <span class="text-xs font-extrabold tabular ${m.sum ? 'up' : 'dim'}">${m.sum ? fmtRp(m.sum) : '-'}</span>
                 </div>
                 ${m.sum ? `
@@ -1622,7 +1640,7 @@
                       const done = isReceived(i.code, m.ym);
                       return `
                         <div class="text-[11px] flex items-center justify-between gap-2">
-                          <span class="muted tabular truncate">${esc(i.code)} (${fmtRp(i.dps)}/lbr) &bull; <b style="color: var(--text);">${fmtRp(i.a)}</b></span>
+                          <span class="muted tabular">${esc(i.code)} (${fmtRp(i.dps)}/lbr) &bull; <b style="color: var(--text);">${fmtRp(i.a)}</b></span>
                           ${done
                             ? `<span class="up-pill text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0">&checkmark; Diterima</span>`
                             : `<span class="card-2 text-[10px] font-semibold px-2 py-0.5 rounded-full muted shrink-0">Otomatis saat cair</span>`
