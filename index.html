@@ -686,6 +686,10 @@
       txType: 'beli',
       divChartMode: 'proyeksi',
       selectedDivMonthIdx: null,
+      statSub: 'portfolio',
+      statRange: 'YTD',
+      statReturnMode: 'daily',
+      statReturnPeriod: '1M',
       histFilter: 'semua',
       histMonth: 'semua',
       histCode: '',
@@ -1044,10 +1048,7 @@
           <button type="button" data-top-tab="Ringkasan" class="top-tab text-xs font-semibold py-2 rounded-xl ${ui.topTab === 'Ringkasan' ? 'active' : ''}">Ringkasan</button>
           <button type="button" data-top-tab="Holdings" class="top-tab text-xs font-semibold py-2 rounded-xl ${ui.topTab === 'Holdings' ? 'active' : ''}">Holdings</button>
           <button type="button" data-top-tab="Performa" class="top-tab text-xs font-semibold py-2 rounded-xl ${ui.topTab === 'Performa' ? 'active' : ''}">Performa</button>
-          <button type="button" data-nav="menu" class="top-tab text-xs font-semibold py-2 rounded-xl flex items-center justify-center gap-0.5">
-            Lainnya
-            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m6 9 6 6 6-6"/></svg>
-          </button>
+          <button type="button" data-top-tab="Statistik" class="top-tab text-xs font-semibold py-2 rounded-xl ${ui.topTab === 'Statistik' ? 'active' : ''}">Statistik</button>
         </div>
       `;
     }
@@ -1235,16 +1236,24 @@
                         }
                       </div>
                     </div>
-                    <div class="flex items-center gap-1.5">
-                      <button type="button" data-quick-tx="beli:${esc(x.code)}" class="up-pill text-[11px] font-bold px-2.5 py-1.5 rounded-lg">Beli</button>
-                      <button type="button" data-quick-tx="jual:${esc(x.code)}" class="dn-pill text-[11px] font-bold px-2.5 py-1.5 rounded-lg">Jual</button>
-                      <button type="button" data-share-code="${esc(x.code)}" class="chip-amber text-[11px] font-bold px-2.5 py-1.5 rounded-lg inline-flex items-center gap-1">
-                        <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-                          <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>
-                          <path d="m8.59 13.51 6.83 3.98M15.41 6.51l-6.82 3.98"/>
-                        </svg>
-                        Bagikan
-                      </button>
+                    <div class="flex items-center justify-between gap-2 w-full">
+                      <div class="flex items-center gap-1.5 shrink-0">
+                        <button type="button" data-quick-tx="beli:${esc(x.code)}" class="up-pill text-[11px] font-bold px-2.5 py-1.5 rounded-lg">Beli</button>
+                        <button type="button" data-quick-tx="jual:${esc(x.code)}" class="dn-pill text-[11px] font-bold px-2.5 py-1.5 rounded-lg">Jual</button>
+                        <button type="button" data-share-code="${esc(x.code)}" class="chip-amber text-[11px] font-bold px-2.5 py-1.5 rounded-lg inline-flex items-center gap-1">
+                          <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>
+                            <path d="m8.59 13.51 6.83 3.98M15.41 6.51l-6.82 3.98"/>
+                          </svg>
+                          Bagikan
+                        </button>
+                      </div>
+                      <div class="text-right tabular leading-tight shrink-0">
+                        <div class="text-[9.5px] font-semibold uppercase tracking-wide muted">Hari ini</div>
+                        <div class="text-xs font-extrabold whitespace-nowrap ${x.dayDiff !== null ? cls(x.dayDiff) : 'muted'}">
+                          ${x.dayDiff !== null ? `${x.dayDiff > 0 ? '+' : ''}${fmtRp(Math.round(x.dayDiff * x.sh))}` : '-'}
+                        </div>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -1790,6 +1799,269 @@
       `;
     }
 
+    function recordEquitySnapshot(c) {
+      if (!c) return;
+      const todayStr = new Date().toISOString().slice(0, 10);
+      const val = Math.round(Number(c.mv) || 0);
+      if (val <= 0) return;
+      S.eqHist = (S.eqHist && typeof S.eqHist === 'object') ? S.eqHist : {};
+      if (S.eqHist[todayStr] !== val) {
+        S.eqHist[todayStr] = val;
+        try { localStorage.setItem(LS_KEY, JSON.stringify(S)); } catch (e) {}
+      }
+    }
+
+    function buildEquitySeries(c) {
+      const todayStr = new Date().toISOString().slice(0, 10);
+      const eqHist = (S.eqHist && typeof S.eqHist === 'object') ? S.eqHist : {};
+      const txs = [...(S.tx || [])].filter(t => t && t.date).sort((a, b) => a.date.localeCompare(b.date) || (a.id || 0) - (b.id || 0));
+
+      const dateSet = new Set([todayStr]);
+      txs.forEach(t => { if (t.date <= todayStr) dateSet.add(t.date); });
+      Object.keys(eqHist).forEach(d => { if (/^\d{4}-\d{2}-\d{2}$/.test(d) && d <= todayStr) dateSet.add(d); });
+
+      const sortedDates = Array.from(dateSet).sort();
+      const earliestTx = txs.length ? txs[0].date : todayStr;
+      // Tambahkan beberapa titik tanggal kosong sampai hari ini agar grafik tidak patah
+      const startD = new Date(earliestTx + 'T00:00:00Z');
+      const endD = new Date(todayStr + 'T00:00:00Z');
+      if (!isNaN(startD.getTime()) && !isNaN(endD.getTime())) {
+        const diffDays = Math.min(400, Math.floor((endD - startD) / 86400000));
+        if (diffDays <= 60) {
+          for (let i = 0; i <= diffDays; i++) {
+            const d = new Date(startD.getTime() + i * 86400000);
+            dateSet.add(d.toISOString().slice(0, 10));
+          }
+        }
+      }
+      const allDates = Array.from(dateSet).sort();
+
+      // Hitung nilai portofolio berbasis modal + dividen historis (atau snapshot pasar asli jika tersimpan)
+      const posSh = {};
+      const posCost = {};
+      let cumDiv = 0;
+      let txIdx = 0;
+      const points = [];
+
+      for (const dStr of allDates) {
+        while (txIdx < txs.length && txs[txIdx].date <= dStr) {
+          const t = txs[txIdx];
+          if (t.type === 'beli') {
+            const sh = (t.lot || 0) * 100;
+            posSh[t.code] = (posSh[t.code] || 0) + sh;
+            posCost[t.code] = (posCost[t.code] || 0) + sh * (t.price || 0) + (t.fee || 0);
+          } else if (t.type === 'jual') {
+            const sh = (t.lot || 0) * 100;
+            const prevSh = posSh[t.code] || 0;
+            if (prevSh > 0) {
+              const avg = (posCost[t.code] || 0) / prevSh;
+              const soldSh = Math.min(prevSh, sh);
+              posSh[t.code] = Math.max(0, prevSh - soldSh);
+              posCost[t.code] = Math.max(0, (posCost[t.code] || 0) - avg * soldSh);
+            }
+          } else if (t.type === 'dividen') {
+            cumDiv += (t.amt || 0);
+          }
+          txIdx++;
+        }
+
+        let eq = 0;
+        let isLive = false;
+        if (dStr === todayStr) {
+          eq = Math.round(Number(c.mv) || 0);
+          isLive = true;
+        } else if (eqHist[dStr] > 0) {
+          eq = Math.round(eqHist[dStr]);
+          isLive = true;
+        } else {
+          let heldCost = 0;
+          Object.keys(posCost).forEach(code => { heldCost += posCost[code] || 0; });
+          eq = Math.round(heldCost + cumDiv);
+        }
+        points.push({ date: dStr, eq, isLive });
+      }
+      return points;
+    }
+
+    function filterPointsByRange(points, range) {
+      if (!points.length) return [];
+      const last = points[points.length - 1].date;
+      const lastD = new Date(last + 'T00:00:00Z');
+      let cutoff = '0000-01-01';
+      if (range === '1W') cutoff = new Date(lastD.getTime() - 7 * 86400000).toISOString().slice(0, 10);
+      else if (range === '1M') cutoff = new Date(lastD.getTime() - 30 * 86400000).toISOString().slice(0, 10);
+      else if (range === '3M') cutoff = new Date(lastD.getTime() - 90 * 86400000).toISOString().slice(0, 10);
+      else if (range === 'YTD') cutoff = last.slice(0, 4) + '-01-01';
+      else if (range === '1Y') cutoff = new Date(lastD.getTime() - 365 * 86400000).toISOString().slice(0, 10);
+      const res = points.filter(p => p.date >= cutoff);
+      return res.length >= 2 ? res : points.slice(-Math.min(points.length, 2));
+    }
+
+    function fmtShortDateID(dStr) {
+      const MN = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+      const p = String(dStr || '').split('-');
+      if (p.length !== 3) return dStr;
+      return `${parseInt(p[2], 10)} ${MN[Math.max(0, parseInt(p[1], 10) - 1)]} ${p[0].slice(2)}`;
+    }
+
+    function renderStatistik(c) {
+      recordEquitySnapshot(c);
+      const isPort = ui.statSub !== 'trade';
+      const MN = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+
+      if (!isPort) {
+        const sold = [...(c.sold || [])].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+        const wins = sold.filter(s => s.pl > 0);
+        const losses = sold.filter(s => s.pl < 0);
+        const winRate = sold.length ? (wins.length / sold.length) * 100 : 0;
+        const totPl = sold.reduce((a, s) => a + s.pl, 0);
+        const totWin = wins.reduce((a, s) => a + s.pl, 0);
+        const totLoss = losses.reduce((a, s) => a + s.pl, 0);
+        return `
+          <div class="card rounded-2xl overflow-hidden mb-3">
+            <div class="grid grid-cols-2 text-center border-b" style="border-color: var(--border);">
+              <button type="button" data-stat-sub="portfolio" class="py-3 text-xs font-extrabold tracking-wide uppercase muted">Portofolio</button>
+              <button type="button" data-stat-sub="trade" class="py-3 text-xs font-extrabold tracking-wide uppercase" style="color: #10B981; border-bottom: 2.5px solid #10B981;">Trade</button>
+            </div>
+            <div class="p-4">
+              <div class="text-xs font-bold muted">Realized P&amp;L</div>
+              <div class="text-2xl font-extrabold tabular mt-1 ${cls(totPl)}">${totPl >= 0 ? '+' : ''}${fmtRp(totPl)}</div>
+              <div class="grid grid-cols-2 gap-2.5 mt-4">
+                <div class="card-2 rounded-xl p-3">
+                  <div class="text-[10px] font-bold uppercase muted">Win Rate</div>
+                  <div class="text-base font-extrabold tabular mt-1" style="color: #10B981;">${winRate.toFixed(1).replace('.', ',')}%</div>
+                  <div class="text-[10.5px] muted mt-0.5">${wins.length} menang &bull; ${losses.length} kalah</div>
+                </div>
+                <div class="card-2 rounded-xl p-3">
+                  <div class="text-[10px] font-bold uppercase muted">Total Trade</div>
+                  <div class="text-base font-extrabold tabular mt-1">${sold.length}x</div>
+                  <div class="text-[10.5px] muted mt-0.5">Transaksi tutup posisi</div>
+                </div>
+                <div class="card-2 rounded-xl p-3">
+                  <div class="text-[10px] font-bold uppercase muted">Total Untung</div>
+                  <div class="text-sm font-extrabold tabular up mt-1">${fmtRp(totWin)}</div>
+                </div>
+                <div class="card-2 rounded-xl p-3">
+                  <div class="text-[10px] font-bold uppercase muted">Total Rugi</div>
+                  <div class="text-sm font-extrabold tabular dn mt-1">${fmtRp(totLoss)}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="card rounded-2xl p-4">
+            <h3 class="text-sm font-extrabold mb-2.5">Riwayat Hasil Trade</h3>
+            <div class="divide-y" style="border-color: var(--border);">
+              ${sold.map(s => `
+                <div class="py-2.5 flex items-center justify-between gap-2 text-xs" style="border-color: var(--border);">
+                  <div class="min-w-0">
+                    <div class="font-extrabold">${esc(s.code)} <span class="font-normal muted tabular">&bull; ${esc(fmtShortDateID(s.date))}</span></div>
+                    <div class="text-[10.5px] muted tabular">${fmtNum(s.sh / 100)} lot</div>
+                  </div>
+                  <div class="text-right font-extrabold tabular ${cls(s.pl)}">
+                    ${s.pl >= 0 ? '+' : ''}${fmtRp(s.pl)}
+                  </div>
+                </div>
+              `).join('') || '<div class="text-xs muted py-3 text-center">Belum ada transaksi jual yang selesai.</div>'}
+            </div>
+          </div>
+        `;
+      }
+
+      const allPts = buildEquitySeries(c);
+      const visPts = filterPointsByRange(allPts, ui.statRange);
+      const ranges = ['1W', '1M', '3M', 'YTD', '1Y', 'All'];
+
+      // Tabel Total Equity Return (Harian / Bulanan)
+      let rawRows = [];
+      if (ui.statReturnMode === 'monthly') {
+        const byYm = {};
+        allPts.forEach(p => { byYm[p.date.slice(0, 7)] = p; });
+        const yms = Object.keys(byYm).sort();
+        rawRows = yms.map((ym, i) => {
+          const cur = byYm[ym].eq;
+          const prev = i > 0 ? byYm[yms[i - 1]].eq : cur;
+          const diff = cur - prev;
+          const pct = prev > 0 ? (diff / prev) * 100 : 0;
+          const [y, m] = ym.split('-');
+          return { dateKey: ym + '-01', label: `${MN[Math.max(0, parseInt(m, 10) - 1)]} ${y}`, eq: cur, diff, pct };
+        });
+      } else {
+        rawRows = allPts.map((p, i) => {
+          const prev = i > 0 ? allPts[i - 1].eq : p.eq;
+          const diff = p.eq - prev;
+          const pct = prev > 0 ? (diff / prev) * 100 : 0;
+          return { dateKey: p.date, label: fmtShortDateID(p.date), eq: p.eq, diff, pct };
+        });
+      }
+
+      // Filter rentang tabel return
+      const todayD = new Date(new Date().toISOString().slice(0, 10) + 'T00:00:00Z');
+      let tblCut = '0000-01-01';
+      if (ui.statReturnPeriod === '1M') tblCut = new Date(todayD.getTime() - 31 * 86400000).toISOString().slice(0, 10);
+      else if (ui.statReturnPeriod === '3M') tblCut = new Date(todayD.getTime() - 92 * 86400000).toISOString().slice(0, 10);
+      const tableRows = rawRows.filter(r => r.dateKey >= tblCut).reverse().slice(0, 60);
+
+      return `
+        <div class="card rounded-2xl overflow-hidden mb-3">
+          <div class="grid grid-cols-2 text-center border-b" style="border-color: var(--border);">
+            <button type="button" data-stat-sub="portfolio" class="py-3 text-xs font-extrabold tracking-wide uppercase" style="color: #10B981; border-bottom: 2.5px solid #10B981;">Portofolio</button>
+            <button type="button" data-stat-sub="trade" class="py-3 text-xs font-extrabold tracking-wide uppercase muted">Trade</button>
+          </div>
+          <div class="p-4">
+            <div class="text-xs font-bold muted">Total Ekuitas</div>
+            <div class="text-2xl sm:text-3xl font-extrabold tabular mt-1">${fmtRp(c.mv)}</div>
+            <div class="relative h-48 mt-3">
+              <canvas id="statEquityChart"></canvas>
+            </div>
+            <div class="grid grid-cols-6 gap-1 mt-3 pt-1">
+              ${ranges.map(r => `
+                <button type="button" data-stat-range="${r}" class="py-1.5 text-xs font-bold text-center transition"
+                  style="${ui.statRange === r ? 'color: #10B981; border-bottom: 2.5px solid #10B981;' : 'color: var(--text-muted); border-bottom: 2.5px solid transparent;'}">${r}</button>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+
+        <div class="card rounded-2xl p-4">
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <h3 class="text-sm font-extrabold">Total Equity Return</h3>
+          </div>
+          <div class="flex items-center justify-between gap-2 mb-3 flex-wrap">
+            <div class="flex items-center gap-1.5">
+              <button type="button" data-stat-rmode="daily" class="text-xs font-bold px-3 py-1 rounded-full border transition"
+                style="${ui.statReturnMode === 'daily' ? 'color: #10B981; border-color: #10B981; background: rgba(16,185,129,0.08);' : 'color: var(--text-muted); border-color: var(--border);'}">Harian</button>
+              <button type="button" data-stat-rmode="monthly" class="text-xs font-bold px-3 py-1 rounded-full border transition"
+                style="${ui.statReturnMode === 'monthly' ? 'color: #10B981; border-color: #10B981; background: rgba(16,185,129,0.08);' : 'color: var(--text-muted); border-color: var(--border);'}">Bulanan</button>
+            </div>
+            <select id="statReturnPeriodSel" class="text-xs font-bold bg-transparent outline-none cursor-pointer" style="color: #10B981;">
+              <option value="1M" ${ui.statReturnPeriod === '1M' ? 'selected' : ''}>1 Bulan Terakhir</option>
+              <option value="3M" ${ui.statReturnPeriod === '3M' ? 'selected' : ''}>3 Bulan Terakhir</option>
+              <option value="ALL" ${ui.statReturnPeriod === 'ALL' ? 'selected' : ''}>Semua</option>
+            </select>
+          </div>
+          <div class="grid grid-cols-3 text-[11px] font-bold muted pb-2 border-b" style="border-color: var(--border);">
+            <div>Tanggal</div>
+            <div class="text-center">Ekuitas</div>
+            <div class="text-right">P&amp;L</div>
+          </div>
+          <div class="divide-y" style="border-color: var(--border);">
+            ${tableRows.map(r => {
+              const sign = r.diff > 0 ? '+' : (r.diff < 0 ? '-' : '');
+              const colCls = r.diff > 0 ? 'up' : (r.diff < 0 ? 'dn' : 'muted');
+              return `
+                <div class="grid grid-cols-3 items-center py-2.5 text-xs tabular" style="border-color: var(--border);">
+                  <div class="font-semibold">${esc(r.label)}</div>
+                  <div class="text-center font-semibold">${fmtNum(Math.round(r.eq))}</div>
+                  <div class="text-right font-bold ${colCls}">${sign}${fmtNum(Math.abs(Math.round(r.diff)))} (${r.diff > 0 ? '+' : ''}${r.pct.toFixed(2)}%)</div>
+                </div>
+              `;
+            }).join('') || '<div class="text-xs muted py-4 text-center">Belum ada data pada rentang ini.</div>'}
+          </div>
+          <p class="text-[10px] muted mt-3 leading-relaxed">Snapshot pasar tersimpan otomatis setiap hari saat kamu membuka aplikasi. Tanggal sebelum snapshot memakai modal + dividen historis.</p>
+        </div>
+      `;
+    }
+
     function renderPerforma(c) {
       const MN = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
       const fmtYm = ym => {
@@ -2092,32 +2364,51 @@
         const labels = c.divMonths.map(m => m.label.slice(0, 3));
         let datasets = [];
 
+        const hexToRgba = (hex, a) => {
+          const h = String(hex || '#94A3B8').replace('#', '');
+          const n = parseInt(h.length === 3 ? h.split('').map(ch => ch + ch).join('') : h, 16);
+          const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+          return `rgba(${r},${g},${b},${a})`;
+        };
+        const makeBarBg = (baseColor) => (ctx) => {
+          if (ui.selectedDivMonthIdx === null || ui.selectedDivMonthIdx === undefined) return baseColor;
+          return ctx.dataIndex === ui.selectedDivMonthIdx ? baseColor : hexToRgba(baseColor, 0.25);
+        };
+
         if (isRecvMode) {
           // Mode Riwayat / Dividen Diterima: kelompokkan transaksi dividen per bulan kalender
           const recvCodes = [...new Set(c.divs.map(d => d.code))];
-          datasets = recvCodes.map((code, idx) => ({
-            label: code,
-            data: c.divMonths.map(m => c.divs.filter(d => d.code === code && d.date && Number(d.date.slice(5, 7)) === m.m).reduce((s, d) => s + d.amt, 0)),
-            backgroundColor: DIV_COLORS[idx % DIV_COLORS.length],
-            borderRadius: 5,
-            borderSkipped: false,
-            barPercentage: 0.84,
-            categoryPercentage: 0.92
-          }));
+          datasets = recvCodes.map((code, idx) => {
+            const baseCol = DIV_COLORS[idx % DIV_COLORS.length];
+            return {
+              label: code,
+              _baseColor: baseCol,
+              data: c.divMonths.map(m => c.divs.filter(d => d.code === code && d.date && Number(d.date.slice(5, 7)) === m.m).reduce((s, d) => s + d.amt, 0)),
+              backgroundColor: makeBarBg(baseCol),
+              borderRadius: 5,
+              borderSkipped: false,
+              barPercentage: 0.84,
+              categoryPercentage: 0.92
+            };
+          });
         } else {
           // Mode Proyeksi: stacked bar berwarna per emiten
-          datasets = c.hold.map((h, idx) => ({
-            label: h.code,
-            data: c.divMonths.map(m => {
-              const found = m.items.find(i => i.code === h.code);
-              return found ? Math.round(found.a) : 0;
-            }),
-            backgroundColor: DIV_COLORS[idx % DIV_COLORS.length],
-            borderRadius: 5,
-            borderSkipped: false,
-            barPercentage: 0.84,
-            categoryPercentage: 0.92
-          }));
+          datasets = c.hold.map((h, idx) => {
+            const baseCol = DIV_COLORS[idx % DIV_COLORS.length];
+            return {
+              label: h.code,
+              _baseColor: baseCol,
+              data: c.divMonths.map(m => {
+                const found = m.items.find(i => i.code === h.code);
+                return found ? Math.round(found.a) : 0;
+              }),
+              backgroundColor: makeBarBg(baseCol),
+              borderRadius: 5,
+              borderSkipped: false,
+              barPercentage: 0.84,
+              categoryPercentage: 0.92
+            };
+          });
         }
 
         // Cari indeks bulan tertinggi untuk menebalkan label bulannya
@@ -2135,7 +2426,7 @@
           }
           const mInfo = c.divMonths[idx];
           const entries = datasets
-            .map(ds => ({ code: ds.label, val: ds.data[idx] || 0, color: ds.backgroundColor }))
+            .map(ds => ({ code: ds.label, val: ds.data[idx] || 0, color: ds._baseColor || ds.backgroundColor }))
             .filter(e => e.val > 0)
             .sort((a, b) => b.val - a.val);
           const sum = entries.reduce((a, e) => a + e.val, 0);
@@ -2212,13 +2503,17 @@
                 stacked: true,
                 grid: { display: false },
                 ticks: {
+                  maxRotation: 0,
+                  minRotation: 0,
+                  autoSkip: false,
+                  padding: 4,
                   color: ctx => ctx.index === ui.selectedDivMonthIdx
                     ? '#F59E0B'
                     : (ctx.index === peakIdx ? getCssVar('--text') : getCssVar('--text-muted')),
                   font: ctx => ({
                     family: 'Inter',
-                    size: 10.5,
-                    weight: (ctx.index === ui.selectedDivMonthIdx || ctx.index === peakIdx) ? '800' : '500'
+                    size: 9.5,
+                    weight: (ctx.index === ui.selectedDivMonthIdx || ctx.index === peakIdx) ? '800' : '600'
                   })
                 }
               },
@@ -2239,6 +2534,75 @@
                     if (v === 0) return '0';
                     if (v >= 1e6) return (v / 1e6).toFixed(1).replace('.', ',') + ' Jt';
                     return Math.round(v / 1000) + ' Rb';
+                  }
+                }
+              }
+            }
+          }
+        });
+      }
+
+      const statEl = document.getElementById('statEquityChart');
+      if (statEl) {
+        const allPts = buildEquitySeries(c);
+        const visPts = filterPointsByRange(allPts, ui.statRange);
+        const sctx = statEl.getContext('2d');
+        const grad = sctx.createLinearGradient(0, 0, 0, 180);
+        grad.addColorStop(0, 'rgba(16, 185, 129, 0.25)');
+        grad.addColorStop(1, 'rgba(16, 185, 129, 0.01)');
+        charts.statEq = new Chart(sctx, {
+          type: 'line',
+          data: {
+            labels: visPts.map(p => fmtShortDateID(p.date).replace(/\s\d{2}$/, '')),
+            datasets: [{
+              label: 'Ekuitas',
+              data: visPts.map(p => p.eq),
+              borderColor: '#10B981',
+              borderWidth: 2.2,
+              backgroundColor: grad,
+              fill: true,
+              tension: 0.22,
+              pointRadius: 0,
+              pointHoverRadius: 4,
+              pointHoverBackgroundColor: '#10B981'
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                backgroundColor: '#0F172A',
+                titleColor: '#E2E8F0',
+                bodyColor: '#10B981',
+                callbacks: { label: ctx => 'Ekuitas: ' + fmtRp(ctx.parsed.y) }
+              }
+            },
+            scales: {
+              x: {
+                grid: { display: false },
+                ticks: {
+                  color: getCssVar('--text-muted'),
+                  font: { family: 'Inter', size: 9.5, weight: '500' },
+                  maxTicksLimit: 5,
+                  maxRotation: 0,
+                  minRotation: 0
+                }
+              },
+              y: {
+                position: 'right',
+                border: { display: false },
+                grid: { color: 'rgba(148,163,184,0.12)' },
+                ticks: {
+                  color: getCssVar('--text-muted'),
+                  font: { family: 'Inter', size: 9.5, weight: '500' },
+                  maxTicksLimit: 5,
+                  callback: v => {
+                    if (v >= 1e6) return (v / 1e6).toFixed(v >= 10e6 ? 1 : 2).replace('.', ',') + ' Jt';
+                    if (v >= 1000) return Math.round(v / 1000) + ' Rb';
+                    return String(Math.round(v));
                   }
                 }
               }
@@ -2513,6 +2877,8 @@
           html += renderRingkasan(c);
         } else if (ui.topTab === 'Performa') {
           html += renderPerforma(c);
+        } else if (ui.topTab === 'Statistik') {
+          html += renderStatistik(c);
         }
       } else if (ui.nav === 'watchlist') {
         html = renderWatchlist(c);
@@ -2741,6 +3107,18 @@
       if (pmSel) pmSel.addEventListener('change', e => { ui.perfMonth = e.target.value; render(); });
       const pcSel = document.getElementById('perfCodeSel');
       if (pcSel) pcSel.addEventListener('change', e => { ui.perfCode = e.target.value; render(); });
+      document.querySelectorAll('[data-stat-sub]').forEach(btn => {
+        btn.addEventListener('click', () => { ui.statSub = btn.dataset.statSub; render(); });
+      });
+      document.querySelectorAll('[data-stat-range]').forEach(btn => {
+        btn.addEventListener('click', () => { ui.statRange = btn.dataset.statRange; render(); });
+      });
+      document.querySelectorAll('[data-stat-rmode]').forEach(btn => {
+        btn.addEventListener('click', () => { ui.statReturnMode = btn.dataset.statRmode; render(); });
+      });
+      const statPerSel = document.getElementById('statReturnPeriodSel');
+      if (statPerSel) statPerSel.addEventListener('change', e => { ui.statReturnPeriod = e.target.value; render(); });
+
       const rpBtn = document.getElementById('resetPerfFilterBtn');
       if (rpBtn) rpBtn.addEventListener('click', () => { ui.perfMonth = 'semua'; ui.perfCode = 'semua'; render(); });
 
