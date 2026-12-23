@@ -584,12 +584,8 @@
 
     const DEFAULT_STATE = {
       _isDefaultSample: true,
-      tx: [
-        { id: 1700000000001, date: '2026-01-15', type: 'beli', code: 'BBRI', lot: 13, price: 2347, fee: 900, note: 'Portofolio awal' },
-        { id: 1700000000002, date: '2026-02-10', type: 'beli', code: 'BMRI', lot: 2, price: 3000, fee: 0, note: 'Portofolio awal' },
-        { id: 1700000000003, date: '2026-03-05', type: 'beli', code: 'ADRO', lot: 2, price: 2000, fee: 0, note: 'Portofolio awal' }
-      ],
-      px: { BBRI: 2870, BMRI: 3800, ADRO: 2320 },
+      tx: [],
+      px: {},
       prevPx: {},
       pxAt: '18/12/2026, 23.25.59 (data awal)',
       dh: {
@@ -667,6 +663,18 @@
       if (raw && Array.isArray(raw.tx)) {
         S = { ...JSON.parse(JSON.stringify(DEFAULT_STATE)), ...raw };
         if (raw._isDefaultSample !== true) S._isDefaultSample = false;
+      }
+      // Hapus permanen data contoh "Portofolio awal" dari penyimpanan lokal jika masih tersisa
+      const SAMPLE_IDS = [1700000000001, 1700000000002, 1700000000003];
+      S._deletedTxIds = Array.isArray(S._deletedTxIds) ? S._deletedTxIds : [];
+      SAMPLE_IDS.forEach(sid => { if (!S._deletedTxIds.includes(sid)) S._deletedTxIds.push(sid); });
+      if (Array.isArray(S.tx)) {
+        const beforeLen = S.tx.length;
+        S.tx = S.tx.filter(t => !SAMPLE_IDS.includes(t.id) && String(t.note || '').trim().toLowerCase() !== 'portofolio awal');
+        if (S.tx.length !== beforeLen) {
+          S._txUpdatedAt = Date.now();
+          try { localStorage.setItem(LS_KEY, JSON.stringify(S)); } catch (e) {}
+        }
       }
       // Otomatis isi jadwal dividen terverifikasi untuk saham yang belum punya data di S.dh
       S.dh = S.dh || {};
@@ -813,6 +821,8 @@
         const mergedMap = new Map();
         const addTx = (tx, prefer) => {
           if (!tx || tx.id === undefined || deletedSet.has(tx.id)) return;
+          if (tx.id === 1700000000001 || tx.id === 1700000000002 || tx.id === 1700000000003) return;
+          if (String(tx.note || '').trim().toLowerCase() === 'portofolio awal') return;
           if (!mergedMap.has(tx.id) || prefer) {
             mergedMap.set(tx.id, tx);
           }
@@ -2336,10 +2346,10 @@
           </div>
           <div class="p-4 flex items-center justify-between" style="border-color: var(--border);">
             <div>
-              <div class="text-sm font-bold dn">Reset Data Contoh</div>
-              <div class="text-[11px] muted">Kembalikan ke portofolio BBRI, BMRI, ADRO</div>
+              <div class="text-sm font-bold dn">Kosongkan Semua Data</div>
+              <div class="text-[11px] muted">Hapus semua transaksi dari perangkat ini</div>
             </div>
-            <button type="button" id="resetSampleBtn" class="dn-pill text-xs font-bold px-3 py-1.5 rounded-xl">Reset</button>
+            <button type="button" id="resetSampleBtn" class="dn-pill text-xs font-bold px-3 py-1.5 rounded-xl">Kosongkan</button>
           </div>
         </div>
         <div class="card rounded-2xl p-4 mt-3 text-[11px] muted leading-relaxed">
@@ -3305,7 +3315,7 @@
           S = JSON.parse(JSON.stringify(DEFAULT_STATE));
           save();
           render();
-          toast('Data dikembalikan ke contoh awal');
+          toast('Semua data dikosongkan');
         });
       }
     }
