@@ -413,16 +413,6 @@
     <div id="app"></div>
   </div>
 
-  <!-- Floating Action Button (+ Transaksi) -->
-  <button type="button" id="fabBtn"
-    class="btn-amber fixed left-4 bottom-20 sm:left-[calc(50%-240px)] lg:hidden z-30 rounded-full px-5 py-3.5 text-sm font-extrabold flex items-center gap-2 shadow-xl"
-    style="box-shadow: 0 10px 26px -6px rgba(245, 166, 35, 0.45);">
-    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round">
-      <path d="M12 5v14M5 12h14"></path>
-    </svg>
-    Transaksi
-  </button>
-
   <!-- Bottom Navigation Bar -->
   <nav class="bottom-nav fixed bottom-0 left-0 right-0 z-20">
     <div class="max-w-lg mx-auto grid grid-cols-5 px-1 py-1.5" id="bottomNav">
@@ -445,13 +435,13 @@
         </span>
         <span class="text-[10px] font-semibold">Portofolio</span>
       </button>
-      <button type="button" data-nav="watchlist" class="nav-btn flex flex-col items-center gap-0.5 py-1">
-        <span class="nav-icon-wrap px-3 py-1 rounded-full">
-          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z"></path>
+      <button type="button" id="fabBtn" class="flex flex-col items-center gap-0.5 py-1" aria-label="Tambah Transaksi">
+        <span class="btn-amber px-3 py-1 rounded-full flex items-center justify-center" style="box-shadow: 0 4px 12px -2px rgba(245, 166, 35, 0.45);">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round">
+            <path d="M12 5v14M5 12h14"></path>
           </svg>
         </span>
-        <span class="text-[10px] font-semibold">Watchlist</span>
+        <span class="text-[10px] font-bold" style="color: var(--amber);">Transaksi</span>
       </button>
       <button type="button" data-nav="riwayat" class="nav-btn flex flex-col items-center gap-0.5 py-1">
         <span class="nav-icon-wrap px-3 py-1 rounded-full">
@@ -510,8 +500,8 @@
             </div>
           </div>
           <div>
-            <label class="block text-[11px] font-semibold muted mb-1">Fee Broker (Rp, opsional)</label>
-            <input type="number" id="txFee" min="0" step="any" placeholder="0" class="inp w-full rounded-xl px-3 py-2 text-sm tabular" />
+            <label class="block text-[11px] font-semibold muted mb-1">Fee Broker (Rp &bull; otomatis Beli 0,18% / Jual 0,28%)</label>
+            <input type="number" id="txFee" min="0" step="any" placeholder="Otomatis" class="inp w-full rounded-xl px-3 py-2 text-sm tabular" />
           </div>
         </div>
         <div id="txDivField" class="hidden">
@@ -714,6 +704,9 @@
       statRange: 'YTD',
       statReturnMode: 'daily',
       statReturnPeriod: '1M',
+      statTradeSearch: '',
+      statTradeOpenMonths: null,
+      statTradeOpenDates: {},
       histFilter: 'semua',
       histMonth: 'semua',
       histCode: '',
@@ -940,6 +933,20 @@
       toastTimer = setTimeout(() => el.classList.add('opacity-0'), 2000);
     }
 
+    const FEE_RATE_BUY = 0.0018;
+    const FEE_RATE_SELL = 0.0028;
+    let txFeeManual = false;
+    function calcAutoFee(type, lot, price) {
+      const gross = (Number(lot) || 0) * 100 * (Number(price) || 0);
+      if (!(gross > 0) || type === 'dividen') return 0;
+      return Math.round(gross * (type === 'jual' ? FEE_RATE_SELL : FEE_RATE_BUY));
+    }
+    function effFee(t) {
+      const f = Number(t && t.fee);
+      if (Number.isFinite(f) && f > 0) return f;
+      return calcAutoFee(t && t.type, t && t.lot, t && t.price);
+    }
+
     function calc() {
       const sortedTx = [...S.tx].sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
       const pos = {}, sold = [], divs = [];
@@ -947,20 +954,42 @@
 
       for (const t of sortedTx) {
         if (t.type === 'dividen') { divs.push(t); continue; }
-        const p = pos[t.code] || (pos[t.code] = { code: t.code, sh: 0, cost: 0, rl: 0, dv: 0 });
+        const p = pos[t.code] || (pos[t.code] = { code: t.code, sh: 0, cost: 0, buyFee: 0, rl: 0, dv: 0 });
         const sh = t.lot * 100;
         if (t.type === 'beli') {
           p.sh += sh;
-          p.cost += sh * t.price + (t.fee || 0);
+          p.cost += sh * t.price;
+          p.buyFee += effFee(t);
         } else {
           const avg = p.sh ? p.cost / p.sh : 0;
-          const pl = sh * t.price - (t.fee || 0) - avg * sh;
+          const buyFeeUnit = p.sh ? p.buyFee / p.sh : 0;
+          const sellFee = effFee(t);
+          const pureCost = avg * sh;
+          const allocBuyFee = buyFeeUnit * sh;
+          const costWithFee = pureCost + allocBuyFee;
+          const proceeds = sh * t.price - sellFee;
+          const pl = proceeds - costWithFee;
           p.sh -= sh;
-          p.cost -= avg * sh;
-          if (p.sh <= 0) { p.sh = 0; p.cost = 0; }
+          p.cost -= pureCost;
+          p.buyFee -= allocBuyFee;
+          if (p.sh <= 0) { p.sh = 0; p.cost = 0; p.buyFee = 0; }
           p.rl += pl;
           realized += pl;
-          sold.push({ date: t.date, code: t.code, pl, cost: avg * sh });
+          sold.push({
+            date: t.date,
+            code: t.code,
+            sh,
+            lot: t.lot,
+            avg,
+            price: t.price,
+            buyFee: allocBuyFee,
+            fee: sellFee,
+            cost: costWithFee,
+            pureCost,
+            proceeds,
+            pl,
+            plp: costWithFee > 0 ? (pl / costWithFee) * 100 : 0
+          });
         }
       }
       for (const d of divs) {
@@ -1685,61 +1714,65 @@
           <p class="text-[10px] muted mt-2">Diperbarui: ${esc(S.dhAt || 'Otomatis')}</p>
         </div>
 
-        <!-- Grid Proyeksi Bulanan 4x3 (Khusus Desktop, sesuai acuan) -->
-        <div class="hidden lg:block card rounded-2xl p-6 mb-3">
-          <div class="flex items-start justify-between gap-3 mb-4">
+        <!-- Grid Proyeksi Bulanan (Mobile: 3x4 | Desktop: 4x3) -->
+        <div class="card rounded-2xl p-3.5 lg:p-6 mb-3">
+          <div class="flex items-start justify-between gap-2 mb-3 lg:mb-4">
             <div>
-              <h2 class="text-lg font-extrabold tracking-tight">Proyeksi bulanan</h2>
-              <p class="text-xs muted mt-0.5">${c.divMonths.length ? `${esc(c.divMonths[0].label)} &ndash; ${esc(c.divMonths[c.divMonths.length - 1].label)}` : ''}</p>
+              <h2 class="text-sm lg:text-lg font-extrabold tracking-tight">Proyeksi bulanan</h2>
+              <p class="text-[10.5px] lg:text-xs muted mt-0.5">${c.divMonths.length ? `${esc(c.divMonths[0].label)} &ndash; ${esc(c.divMonths[c.divMonths.length - 1].label)}` : ''}</p>
             </div>
-            <span class="chip-amber text-[11px] font-bold px-2.5 py-1 rounded-full">Estimasi</span>
+            <span class="chip-amber text-[10px] lg:text-[11px] font-bold px-2.5 py-1 rounded-full shrink-0">Estimasi</span>
           </div>
-          <div class="grid grid-cols-4 gap-3">
+          <div class="grid grid-cols-3 lg:grid-cols-4 gap-2 lg:gap-3">
             ${c.divMonths.map((m, idx) => {
               const FULL_MN = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+              const SHORT_MN = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
               const mName = FULL_MN[(m.m || 1) - 1] || m.label;
+              const mShort = SHORT_MN[(m.m || 1) - 1] || mName;
               const yr = m.y || (m.ym ? m.ym.slice(0, 4) : '');
               const hasDiv = m.sum > 0 && Array.isArray(m.items) && m.items.length > 0;
               const isSel = ui.selectedDivMonthIdx === idx;
               const allDone = hasDiv && m.items.every(i => isReceived(i.code, m.ym));
               if (!hasDiv) {
                 return `
-                  <button type="button" data-desk-month-card="${idx}" class="text-left rounded-2xl p-4 min-h-[132px] flex flex-col justify-between transition"
+                  <button type="button" data-desk-month-card="${idx}" class="text-left rounded-xl lg:rounded-2xl p-2.5 lg:p-4 min-h-[96px] lg:min-h-[132px] flex flex-col justify-between transition min-w-0"
                     style="background: var(--bg-input); border: ${isSel ? '2px solid #F59E0B' : '1px dashed var(--border)'}; opacity: 0.72;">
-                    <div class="flex items-center justify-between gap-2 w-full">
-                      <span class="inline-flex items-center gap-1.5 text-xs font-bold muted">
-                        <span class="w-2 h-2 rounded-full" style="background: #64748B;"></span>
-                        ${esc(mName)}
+                    <div class="flex items-center justify-between gap-1 w-full min-w-0">
+                      <span class="inline-flex items-center gap-1 text-[10.5px] lg:text-xs font-bold muted truncate">
+                        <span class="w-1.5 h-1.5 lg:w-2 lg:h-2 rounded-full shrink-0" style="background: #64748B;"></span>
+                        <span class="lg:hidden">${esc(mShort)}</span>
+                        <span class="hidden lg:inline">${esc(mName)}</span>
                       </span>
-                      <span class="text-[11px] dim tabular">${esc(yr)}</span>
+                      <span class="text-[9.5px] lg:text-[11px] dim tabular shrink-0">${esc(yr)}</span>
                     </div>
                     <div>
-                      <div class="text-sm font-bold dim">&mdash;</div>
-                      <div class="text-[11px] dim mt-0.5">Tanpa proyeksi</div>
+                      <div class="text-xs lg:text-sm font-bold dim">&mdash;</div>
+                      <div class="text-[9.5px] lg:text-[11px] dim mt-0.5 truncate">Kosong</div>
                     </div>
                   </button>
                 `;
               }
               return `
-                <button type="button" data-desk-month-card="${idx}" class="text-left rounded-2xl p-4 min-h-[132px] flex flex-col justify-between transition hover:brightness-110"
+                <button type="button" data-desk-month-card="${idx}" class="text-left rounded-xl lg:rounded-2xl p-2.5 lg:p-4 min-h-[96px] lg:min-h-[132px] flex flex-col justify-between transition hover:brightness-110 min-w-0"
                   style="background: rgba(16, 185, 129, 0.06); border: ${isSel ? '2px solid #F59E0B' : '1px solid rgba(16, 185, 129, 0.35)'};">
-                  <div class="flex items-center justify-between gap-2 w-full">
-                    <span class="inline-flex items-center gap-1.5 text-xs font-bold">
-                      <span class="w-2 h-2 rounded-full" style="background: #10B981;"></span>
-                      ${esc(mName)}
+                  <div class="flex items-center justify-between gap-1 w-full min-w-0">
+                    <span class="inline-flex items-center gap-1 text-[10.5px] lg:text-xs font-bold truncate">
+                      <span class="w-1.5 h-1.5 lg:w-2 lg:h-2 rounded-full shrink-0" style="background: #10B981;"></span>
+                      <span class="lg:hidden">${esc(mShort)}</span>
+                      <span class="hidden lg:inline">${esc(mName)}</span>
                     </span>
-                    <span class="text-[11px] muted tabular">${esc(yr)}</span>
+                    <span class="text-[9.5px] lg:text-[11px] muted tabular shrink-0">${esc(yr)}</span>
                   </div>
-                  <div class="mt-2">
-                    <div class="text-lg font-extrabold tabular up leading-tight">${fmtRp(m.sum)}</div>
-                    <div class="text-[11px] font-semibold mt-0.5" style="color: #10B981;">${m.items.length} pembayaran</div>
+                  <div class="mt-1.5 lg:mt-2 min-w-0">
+                    <div class="text-[11px] lg:text-lg font-extrabold tabular up leading-tight truncate">${fmtRp(m.sum)}</div>
+                    <div class="text-[9.5px] lg:text-[11px] font-semibold mt-0.5 truncate" style="color: #10B981;">${m.items.length} bayar<span class="hidden lg:inline">an</span></div>
                   </div>
-                  <div class="flex items-center justify-between gap-2 mt-3 w-full">
-                    <div class="flex items-center gap-1.5 flex-wrap">
-                      ${m.items.slice(0, 5).map(i => `<span title="${esc(i.code)}: ${fmtRp(i.a)}">${logoBadge(i.code)}</span>`).join('')}
-                      ${m.items.length > 5 ? `<span class="text-[10px] font-bold muted">+${m.items.length - 5}</span>` : ''}
+                  <div class="flex items-center justify-between gap-1 mt-2 lg:mt-3 w-full">
+                    <div class="flex items-center gap-0.5 lg:gap-1.5 flex-wrap overflow-hidden">
+                      ${m.items.slice(0, 3).map(i => `<span title="${esc(i.code)}: ${fmtRp(i.a)}" class="inline-block scale-[0.68] -m-1.5 lg:scale-100 lg:m-0">${logoBadge(i.code)}</span>`).join('')}
+                      ${m.items.length > 3 ? `<span class="text-[9px] lg:text-[10px] font-bold muted ml-0.5">+${m.items.length - 3}</span>` : ''}
                     </div>
-                    ${allDone ? `<span class="text-sm font-extrabold shrink-0" style="color: #F59E0B;" title="Semua sudah diterima">&checkmark;</span>` : ''}
+                    ${allDone ? `<span class="text-[11px] lg:text-sm font-extrabold shrink-0" style="color: #F59E0B;" title="Semua sudah diterima">&checkmark;</span>` : ''}
                   </div>
                 </button>
               `;
@@ -1748,13 +1781,13 @@
           ${(ui.selectedDivMonthIdx !== null && c.divMonths[ui.selectedDivMonthIdx]) ? (() => {
             const sm = c.divMonths[ui.selectedDivMonthIdx];
             return `
-              <div class="mt-4 rounded-2xl p-4 border" style="background: var(--bg-input); border-color: var(--amber-bd);">
+              <div class="mt-3 lg:mt-4 rounded-xl lg:rounded-2xl p-3 lg:p-4 border" style="background: var(--bg-input); border-color: var(--amber-bd);">
                 <div class="flex items-center justify-between gap-2 mb-2.5">
-                  <div class="text-sm font-extrabold">${esc(sm.label)} &bull; <span class="up tabular">${sm.sum ? fmtRp(sm.sum) : 'Rp 0'}</span></div>
-                  <button type="button" id="closeDeskMonthCardBtn" class="text-xs font-bold px-2.5 py-1 rounded-lg muted card-2">Tutup</button>
+                  <div class="text-xs lg:text-sm font-extrabold">${esc(sm.label)} &bull; <span class="up tabular">${sm.sum ? fmtRp(sm.sum) : 'Rp 0'}</span></div>
+                  <button type="button" id="closeDeskMonthCardBtn" class="text-[11px] lg:text-xs font-bold px-2.5 py-1 rounded-lg muted card-2">Tutup</button>
                 </div>
                 ${sm.items && sm.items.length ? `
-                  <div class="grid grid-cols-2 gap-2">
+                  <div class="grid grid-cols-1 lg:grid-cols-2 gap-2">
                     ${sm.items.map(i => {
                       const done = isReceived(i.code, sm.ym);
                       return `
@@ -2012,7 +2045,7 @@
           if (t.type === 'beli') {
             const sh = (t.lot || 0) * 100;
             posSh[t.code] = (posSh[t.code] || 0) + sh;
-            posCost[t.code] = (posCost[t.code] || 0) + sh * (t.price || 0) + (t.fee || 0);
+            posCost[t.code] = (posCost[t.code] || 0) + sh * (t.price || 0);
           } else if (t.type === 'jual') {
             const sh = (t.lot || 0) * 100;
             const prevSh = posSh[t.code] || 0;
@@ -2098,13 +2131,59 @@
       const MN = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
 
       if (!isPort) {
-        const sold = [...(c.sold || [])].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+        const qTrade = (ui.statTradeSearch || '').trim().toUpperCase();
+        const allSold = [...(c.sold || [])].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+        const sold = qTrade ? allSold.filter(s => (s.code || '').toUpperCase().includes(qTrade)) : allSold;
         const wins = sold.filter(s => s.pl > 0);
         const losses = sold.filter(s => s.pl < 0);
         const winRate = sold.length ? (wins.length / sold.length) * 100 : 0;
         const totPl = sold.reduce((a, s) => a + s.pl, 0);
         const totWin = wins.reduce((a, s) => a + s.pl, 0);
         const totLoss = losses.reduce((a, s) => a + s.pl, 0);
+
+        const nowYM = new Date().toISOString().slice(0, 7);
+        const fmtMonthTitle = (ym) => {
+          const [y, m] = (ym || '').split('-');
+          const mi = Math.max(0, Math.min(11, parseInt(m, 10) - 1));
+          return `${MN[mi] || m} ${y}`;
+        };
+        const fmtDateRow = (ds) => {
+          const [y, m, d] = (ds || '').split('-');
+          const mi = Math.max(0, Math.min(11, parseInt(m, 10) - 1));
+          return `${String(parseInt(d, 10) || d).padStart(2, '0')} ${MN[mi] || m} ${y}`;
+        };
+
+        const monthMap = {};
+        sold.forEach(s => {
+          const ym = (s.date || '').slice(0, 7) || '0000-00';
+          if (!monthMap[ym]) monthMap[ym] = { ym, total: 0, trades: [], byDate: {} };
+          monthMap[ym].total += s.pl;
+          monthMap[ym].trades.push(s);
+          const dk = s.date || '0000-00-00';
+          if (!monthMap[ym].byDate[dk]) monthMap[ym].byDate[dk] = { date: dk, total: 0, trades: [] };
+          monthMap[ym].byDate[dk].total += s.pl;
+          monthMap[ym].byDate[dk].trades.push(s);
+        });
+        const months = Object.values(monthMap).sort((a, b) => {
+          if (a.ym === nowYM && b.ym !== nowYM) return -1;
+          if (b.ym === nowYM && a.ym !== nowYM) return 1;
+          return b.ym.localeCompare(a.ym);
+        });
+
+        const isMonthOpen = (ym, idx) => {
+          if (qTrade) return true;
+          if (ui.statTradeOpenMonths && Object.prototype.hasOwnProperty.call(ui.statTradeOpenMonths, ym)) {
+            return !!ui.statTradeOpenMonths[ym];
+          }
+          if (ym === nowYM) return true;
+          return idx === 0 && !monthMap[nowYM];
+        };
+
+        const fmtSignedRp = (v) => {
+          const r = Math.round(v || 0);
+          return r < 0 ? '-' + fmtRp(Math.abs(r)) : (r > 0 ? fmtRp(r) : fmtRp(0));
+        };
+
         return `
           <div class="card rounded-2xl overflow-hidden mb-3">
             <div class="grid grid-cols-2 text-center border-b" style="border-color: var(--border);">
@@ -2112,8 +2191,13 @@
               <button type="button" data-stat-sub="trade" class="py-3 text-xs font-extrabold tracking-wide uppercase" style="color: #10B981; border-bottom: 2.5px solid #10B981;">Trade</button>
             </div>
             <div class="p-4">
-              <div class="text-xs font-bold muted">Realized P&amp;L</div>
-              <div class="text-2xl font-extrabold tabular mt-1 ${cls(totPl)}">${totPl >= 0 ? '+' : ''}${fmtRp(totPl)}</div>
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <div class="text-xs font-bold muted">Total Realized Profit/Loss</div>
+                  <div class="text-2xl font-extrabold tabular mt-1 ${cls(totPl)}">${totPl > 0 ? '+' : (totPl < 0 ? '-' : '')}${fmtRp(Math.abs(totPl))}</div>
+                </div>
+                <span class="chip-amber text-[10px] font-bold px-2 py-1 rounded-full shrink-0">Fee 0,18% / 0,28%</span>
+              </div>
               <div class="grid grid-cols-2 gap-2.5 mt-4">
                 <div class="card-2 rounded-xl p-3">
                   <div class="text-[10px] font-bold uppercase muted">Win Rate</div>
@@ -2131,26 +2215,101 @@
                 </div>
                 <div class="card-2 rounded-xl p-3">
                   <div class="text-[10px] font-bold uppercase muted">Total Rugi</div>
-                  <div class="text-sm font-extrabold tabular dn mt-1">${fmtRp(totLoss)}</div>
+                  <div class="text-sm font-extrabold tabular dn mt-1">${totLoss < 0 ? '-' : ''}${fmtRp(Math.abs(totLoss))}</div>
                 </div>
               </div>
             </div>
           </div>
-          <div class="card rounded-2xl p-4">
-            <h3 class="text-sm font-extrabold mb-2.5">Riwayat Hasil Trade</h3>
-            <div class="divide-y" style="border-color: var(--border);">
-              ${sold.map(s => `
-                <div class="py-2.5 flex items-center justify-between gap-2 text-xs" style="border-color: var(--border);">
-                  <div class="min-w-0">
-                    <div class="font-extrabold">${esc(s.code)} <span class="font-normal muted tabular">&bull; ${esc(fmtShortDateID(s.date))}</span></div>
-                    <div class="text-[10.5px] muted tabular">${fmtNum(s.sh / 100)} lot</div>
-                  </div>
-                  <div class="text-right font-extrabold tabular ${cls(s.pl)}">
-                    ${s.pl >= 0 ? '+' : ''}${fmtRp(s.pl)}
-                  </div>
-                </div>
-              `).join('') || '<div class="text-xs muted py-3 text-center">Belum ada transaksi jual yang selesai.</div>'}
-            </div>
+
+          <div class="mb-2.5 flex items-center justify-between gap-2">
+            <h3 class="text-sm font-extrabold">Realized Profit/Loss Per Bulan</h3>
+            ${qTrade ? `<span class="text-[10.5px] font-semibold muted">${sold.length} trade ditemukan</span>` : ''}
+          </div>
+
+          <div class="relative mb-3">
+            <svg class="w-4 h-4 muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path>
+            </svg>
+            <input type="text" id="statTradeSearch" value="${esc(ui.statTradeSearch || '')}" placeholder="Cari kode saham..." class="inp w-full rounded-xl pl-9 pr-9 py-2.5 text-xs font-semibold uppercase" />
+            ${qTrade ? `<button type="button" id="statTradeSearchClear" class="muted absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-bold px-1.5 py-0.5">&times;</button>` : ''}
+          </div>
+
+          <div class="space-y-2.5">
+            ${months.length ? months.map((mg, mIdx) => {
+              const open = isMonthOpen(mg.ym, mIdx);
+              const dateGroups = Object.values(mg.byDate).sort((a, b) => b.date.localeCompare(a.date));
+              return `
+                <div class="card rounded-2xl overflow-hidden">
+                  <button type="button" data-stat-month-toggle="${esc(mg.ym)}" class="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left">
+                    <div class="min-w-0 flex items-center gap-2">
+                      <span class="text-sm font-extrabold">${esc(fmtMonthTitle(mg.ym))}</span>
+                      ${mg.ym === nowYM ? '<span class="text-[9.5px] font-bold px-1.5 py-0.5 rounded-full chip-amber">Berjalan</span>' : ''}
+                    </div>
+                    <div class="flex items-center gap-2.5 shrink-0">
+                      <div class="text-right">
+                        <div class="text-[10px] font-medium muted leading-tight">Realized Profit/Loss</div>
+                        <div class="text-sm font-extrabold tabular leading-tight mt-0.5 ${cls(mg.total)}">${fmtSignedRp(mg.total)}</div>
+                      </div>
+                      <svg class="w-4 h-4 muted transition-transform ${open ? 'rotate-180' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="m6 9 6 6 6-6"></path>
+                      </svg>
+                    </div>
+                  </button>
+                  ${open ? `
+                    <div class="border-t divide-y" style="border-color: var(--border);">
+                      ${dateGroups.map(dg => {
+                        const dOpen = qTrade ? true : !!(ui.statTradeOpenDates && ui.statTradeOpenDates[dg.date]);
+                        const codeList = [...new Set(dg.trades.map(t => t.code))].join(', ');
+                        return `
+                          <div style="border-color: var(--border);">
+                            <button type="button" data-stat-date-toggle="${esc(dg.date)}" class="w-full px-4 py-3 flex items-center justify-between gap-2 text-left">
+                              <div class="min-w-0">
+                                <div class="text-xs font-semibold tabular">${esc(fmtDateRow(dg.date))}</div>
+                                <div class="text-[10px] muted truncate">${esc(codeList)} &bull; ${dg.trades.length}x jual</div>
+                              </div>
+                              <div class="flex items-center gap-2 shrink-0">
+                                <span class="text-xs font-extrabold tabular ${cls(dg.total)}">${fmtSignedRp(dg.total)}</span>
+                                <svg class="w-3.5 h-3.5 muted transition-transform ${dOpen ? 'rotate-90' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                                  <path d="m9 18 6-6-6-6"></path>
+                                </svg>
+                              </div>
+                            </button>
+                            ${dOpen ? `
+                              <div class="px-4 pb-3 space-y-2">
+                                ${dg.trades.map(s => {
+                                  const lotVal = Number.isFinite(Number(s.lot)) ? Number(s.lot) : (Number(s.sh || 0) / 100);
+                                  const plpVal = Number.isFinite(Number(s.plp)) ? Number(s.plp) : (s.cost > 0 ? (s.pl / s.cost) * 100 : 0);
+                                  const plpStr = (plpVal >= 0 ? '+' : '') + plpVal.toFixed(2).replace('.', ',') + '%';
+                                  return `
+                                    <div class="card-2 rounded-xl px-3 py-2.5 text-xs">
+                                      <div class="flex items-start justify-between gap-2">
+                                        <div class="min-w-0">
+                                          <div class="font-extrabold">${esc(s.code)} <span class="font-normal muted tabular">&bull; ${fmtNum(lotVal)} lot</span></div>
+                                          <div class="text-[10.5px] muted tabular mt-0.5">Beli ${fmtRp(Math.round(s.avg || 0))} &rarr; Jual ${fmtRp(Math.round(s.price || 0))}</div>
+                                        </div>
+                                        <div class="text-right shrink-0">
+                                          <div class="font-extrabold tabular ${cls(s.pl)}">${s.pl >= 0 ? '+' : ''}${fmtRp(s.pl)}</div>
+                                          <div class="text-[10px] font-bold tabular ${cls(plpVal)}">${plpStr}</div>
+                                        </div>
+                                      </div>
+                                      <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] muted tabular mt-1.5">
+                                        <span>Modal ${fmtRp(Math.round(s.cost || 0))}</span>
+                                        <span>&bull;</span>
+                                        <span>Terima ${fmtRp(Math.round(s.proceeds ?? ((s.cost || 0) + (s.pl || 0))))}</span>
+                                        ${s.buyFee > 0 ? `<span>&bull;</span><span>Fee beli ${fmtRp(Math.round(s.buyFee))}</span>` : ''}
+                                        <span>&bull;</span>
+                                        <span>Fee jual ${fmtRp(Math.round(s.fee || 0))}</span>
+                                      </div>
+                                    </div>`;
+                                }).join('')}
+                              </div>
+                            ` : ''}
+                          </div>`;
+                      }).join('')}
+                    </div>
+                  ` : ''}
+                </div>`;
+            }).join('') : `<div class="card rounded-2xl p-6 text-center text-xs muted">${qTrade ? `Tidak ada hasil trade untuk saham "${esc(qTrade)}".` : 'Belum ada transaksi jual yang selesai.'}</div>`}
           </div>
         `;
       }
@@ -3151,6 +3310,7 @@
       document.getElementById('txCode').value = code;
       document.getElementById('txLot').value = '';
       document.getElementById('txPrice').value = code && S.px[code] ? S.px[code] : '';
+      txFeeManual = false;
       document.getElementById('txFee').value = '';
       document.getElementById('txAmt').value = '';
       document.getElementById('txNote').value = '';
@@ -3176,7 +3336,8 @@
       document.getElementById('txCode').value = x.code || '';
       document.getElementById('txLot').value = x.type === 'dividen' ? '' : (x.lot ?? '');
       document.getElementById('txPrice').value = x.type === 'dividen' ? '' : (x.price ?? '');
-      document.getElementById('txFee').value = x.type === 'dividen' ? '' : (x.fee || '');
+      txFeeManual = x.type !== 'dividen' && Number(x.fee) > 0;
+      document.getElementById('txFee').value = x.type === 'dividen' ? '' : (x.fee > 0 ? x.fee : calcAutoFee(x.type, x.lot, x.price) || '');
       document.getElementById('txAmt').value = x.type === 'dividen' ? (x.amt ?? '') : '';
       document.getElementById('txNote').value = x.note || '';
       document.getElementById('txErr').classList.add('hidden');
@@ -3219,10 +3380,16 @@
       } else {
         const lot = parseFloat(document.getElementById('txLot').value) || 0;
         const price = parseFloat(document.getElementById('txPrice').value) || 0;
-        const fee = parseFloat(document.getElementById('txFee').value) || 0;
+        const feeEl = document.getElementById('txFee');
+        const autoFee = calcAutoFee(ui.txType, lot, price);
+        if (!txFeeManual) {
+          feeEl.value = autoFee > 0 ? autoFee : '';
+        }
+        const fee = parseFloat(feeEl.value) || autoFee;
         const gross = lot * 100 * price;
+        const rateTxt = ui.txType === 'jual' ? '0,28%' : '0,18%';
         const net = ui.txType === 'beli' ? gross + fee : Math.max(0, gross - fee);
-        estEl.textContent = `Estimasi nilai bersih: ${fmtRp(net)}`;
+        estEl.textContent = `Estimasi nilai bersih: ${fmtRp(net)} (Fee ${rateTxt}: ${fmtRp(fee)})`;
       }
     }
 
@@ -3351,6 +3518,38 @@
       if (pcSel) pcSel.addEventListener('change', e => { ui.perfCode = e.target.value; render(); });
       document.querySelectorAll('[data-stat-sub]').forEach(btn => {
         btn.addEventListener('click', () => { ui.statSub = btn.dataset.statSub; render(); });
+      });
+      const stSearch = document.getElementById('statTradeSearch');
+      if (stSearch) {
+        stSearch.addEventListener('input', e => {
+          ui.statTradeSearch = e.target.value;
+          const pos = e.target.selectionStart;
+          render();
+          const el = document.getElementById('statTradeSearch');
+          if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (_) {} }
+        });
+      }
+      const stClear = document.getElementById('statTradeSearchClear');
+      if (stClear) {
+        stClear.addEventListener('click', () => { ui.statTradeSearch = ''; render(); });
+      }
+      document.querySelectorAll('[data-stat-month-toggle]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const ym = btn.dataset.statMonthToggle;
+          const nowYM = new Date().toISOString().slice(0, 7);
+          if (!ui.statTradeOpenMonths) ui.statTradeOpenMonths = {};
+          const cur = Object.prototype.hasOwnProperty.call(ui.statTradeOpenMonths, ym) ? !!ui.statTradeOpenMonths[ym] : (ym === nowYM);
+          ui.statTradeOpenMonths[ym] = !cur;
+          render();
+        });
+      });
+      document.querySelectorAll('[data-stat-date-toggle]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const dk = btn.dataset.statDateToggle;
+          if (!ui.statTradeOpenDates) ui.statTradeOpenDates = {};
+          ui.statTradeOpenDates[dk] = !ui.statTradeOpenDates[dk];
+          render();
+        });
       });
       document.querySelectorAll('[data-stat-range]').forEach(btn => {
         btn.addEventListener('click', () => { ui.statRange = btn.dataset.statRange; render(); });
@@ -3564,8 +3763,12 @@
     document.querySelectorAll('#txTypeSeg button').forEach(btn => {
       btn.addEventListener('click', () => { ui.txType = btn.dataset.txType; syncTxTypeUI(); updateTxEst(); });
     });
-    ['txLot', 'txPrice', 'txFee', 'txAmt'].forEach(id => {
+    ['txLot', 'txPrice', 'txAmt'].forEach(id => {
       document.getElementById(id).addEventListener('input', updateTxEst);
+    });
+    document.getElementById('txFee').addEventListener('input', e => {
+      txFeeManual = e.target.value.trim() !== '';
+      updateTxEst();
     });
 
     document.getElementById('txForm').addEventListener('submit', e => {
@@ -3588,7 +3791,8 @@
       } else {
         tx.lot = parseFloat(document.getElementById('txLot').value);
         tx.price = parseFloat(document.getElementById('txPrice').value);
-        tx.fee = parseFloat(document.getElementById('txFee').value) || 0;
+        const _rawFee = parseFloat(document.getElementById('txFee').value);
+        tx.fee = (Number.isFinite(_rawFee) && _rawFee > 0) ? _rawFee : calcAutoFee(ui.txType, tx.lot, tx.price);
         if (!(tx.lot > 0) || !(tx.price > 0)) { err.textContent = 'Masukkan jumlah lot dan harga.'; err.classList.remove('hidden'); return; }
         if (ui.txType === 'jual') {
           let availSh = 0;
