@@ -1408,7 +1408,7 @@
       );
 
       return `
-        <div class="grid grid-cols-2 gap-2.5 mb-3">
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 lg:gap-3.5 mb-3">
           <div class="card rounded-2xl p-3.5 min-w-0">
             <div class="text-[10px] font-bold uppercase tracking-wider muted">Dividen Diterima</div>
             <div class="text-[17px] sm:text-xl font-extrabold tabular mt-1.5 up whitespace-nowrap overflow-hidden text-ellipsis">${fmtRp(c.totalDv)}</div>
@@ -1577,7 +1577,7 @@
           <div class="rounded-2xl p-3.5 min-w-0 border" style="background: linear-gradient(145deg, rgba(245, 166, 35, 0.08), var(--bg-card)); border-color: var(--amber-bd);">
             <div class="text-[10px] font-bold uppercase tracking-wider muted leading-tight">Proyeksi Dividen 12 Bulan</div>
             <button type="button" data-div-jump="diterima" class="chip-amber text-[9.5px] font-bold px-2 py-0.5 rounded-full mt-1">Riwayat</button>
-            <div class="text-[17px] sm:text-xl font-extrabold tabular mt-1 whitespace-nowrap overflow-hidden text-ellipsis" style="color: var(--amber);">${fmtNum(c.projDiv12)}</div>
+            <div class="text-[17px] sm:text-xl lg:text-3xl font-extrabold tabular mt-1 whitespace-nowrap overflow-hidden text-ellipsis" style="color: var(--amber);">${fmtNum(c.projDiv12)}</div>
             <div class="text-[10.5px] muted tabular mt-0.5 truncate">IDR &bull; ${fmtNum(c.projDiv12 / 12)} rata-rata / bulan</div>
           </div>
 
@@ -1595,9 +1595,9 @@
         </div>
 
         <!-- Kartu Proyeksi Dividen Bulanan (Gaya Stacked Bar) -->
-        <div class="card rounded-2xl p-4 mb-3">
-          <div class="flex items-center justify-between gap-2 mb-3">
-            <h2 class="text-sm sm:text-base font-extrabold tracking-tight">${isRecvMode ? 'Dividen Diterima Bulanan' : 'Proyeksi Dividen Bulanan'}</h2>
+        <div class="card rounded-2xl p-4 lg:p-6 mb-3">
+          <div class="flex items-center justify-between gap-2 mb-3 lg:mb-4">
+            <h2 class="text-sm sm:text-base lg:text-xl font-extrabold tracking-tight">${isRecvMode ? 'Dividen Diterima Bulanan' : 'Proyeksi Dividen Bulanan'}</h2>
             <div class="flex items-center gap-1.5 shrink-0">
               <select id="divChartModeSel" class="inp rounded-xl px-2.5 py-1.5 text-xs font-semibold">
                 <option value="proyeksi" ${!isRecvMode ? 'selected' : ''}>Proyeksi</option>
@@ -1616,8 +1616,8 @@
             </div>
           </div>
 
-          <!-- Summary Bar 4 Indikator Sejajar -->
-          <div class="flex items-center justify-between gap-1.5 text-[11px] sm:text-xs font-bold tabular pb-3 mb-2 border-b overflow-x-auto no-scroll" style="border-color: var(--border);">
+          <!-- Summary Bar 4 Indikator Sejajar (Mobile) -->
+          <div class="flex lg:hidden items-center justify-between gap-1.5 text-[11px] sm:text-xs font-bold tabular pb-3 mb-2 border-b overflow-x-auto no-scroll" style="border-color: var(--border);">
             <span class="inline-flex items-center gap-1.5 whitespace-nowrap">
               <span class="w-2 h-2 rounded-full shrink-0" style="background: #F59E0B;"></span>
               <span>${fmtRp(chartTotal)}</span>
@@ -1639,8 +1639,32 @@
             </span>
           </div>
 
-          <!-- Stacked Multi-color Bar Chart -->
-          <div class="relative h-52">
+          <!-- Summary Strip 4 Kolom Besar (Desktop, sesuai acuan) -->
+          <div class="hidden lg:grid lg:grid-cols-4 gap-3 mb-5">
+            <div class="rounded-xl px-4 py-3 border" style="background: var(--bg-input); border-color: var(--border); border-left: 3px solid #F59E0B;">
+              <div class="text-[10px] font-bold uppercase tracking-wider muted">Total 12 Bln</div>
+              <div class="text-2xl font-extrabold tabular mt-1 leading-tight whitespace-nowrap" style="color: var(--amber);">${fmtRp(chartTotal)}</div>
+              <div class="text-[11px] muted mt-0.5">${c.hold.length} emiten &bull; jadwal dividen</div>
+            </div>
+            <div class="rounded-xl px-4 py-3 border" style="background: var(--bg-input); border-color: var(--border); border-left: 3px solid #38BDF8;">
+              <div class="text-[10px] font-bold uppercase tracking-wider muted">Rata-rata / Bln</div>
+              <div class="text-xl font-extrabold tabular mt-1 leading-tight whitespace-nowrap" style="color: var(--cyan);">${fmtRpCompact(chartAvg)}</div>
+              <div class="text-[11px] muted mt-0.5">Estimasi bulanan</div>
+            </div>
+            <div class="rounded-xl px-4 py-3 border" style="background: var(--bg-input); border-color: var(--border); border-left: 3px solid #A78BFA;">
+              <div class="text-[10px] font-bold uppercase tracking-wider muted">Bulan Puncak</div>
+              <div class="text-xl font-extrabold tabular mt-1 leading-tight whitespace-nowrap" style="color: #A78BFA;">${peakShort}</div>
+              <div class="text-[11px] muted mt-0.5">Ketuk batang untuk rincian</div>
+            </div>
+            <div class="rounded-xl px-4 py-3 border" style="background: var(--bg-input); border-color: var(--border); border-left: 3px solid #10B981;">
+              <div class="text-[10px] font-bold uppercase tracking-wider muted">Est. Imbal Hasil</div>
+              <div class="text-xl font-extrabold tabular mt-1 leading-tight whitespace-nowrap up">${chartYoc}% <span class="text-xs font-semibold muted">YoC</span></div>
+              <div class="text-[11px] muted mt-0.5">${divYieldMv}% Div. Yield</div>
+            </div>
+          </div>
+
+          <!-- Stacked Multi-color Bar Chart (Mobile h-52, Desktop besar h-[420px]) -->
+          <div class="relative h-52 lg:h-[420px]">
             <canvas id="divBarChart" style="cursor:pointer;"></canvas>
           </div>
 
@@ -2430,8 +2454,9 @@
               backgroundColor: makeBarBg(baseCol),
               borderRadius: 5,
               borderSkipped: false,
-              barPercentage: 0.84,
-              categoryPercentage: 0.92
+              barPercentage: 0.8,
+              categoryPercentage: 0.88,
+              maxBarThickness: 54
             };
           });
         } else {
@@ -2448,8 +2473,9 @@
               backgroundColor: makeBarBg(baseCol),
               borderRadius: 5,
               borderSkipped: false,
-              barPercentage: 0.84,
-              categoryPercentage: 0.92
+              barPercentage: 0.8,
+              categoryPercentage: 0.88,
+              maxBarThickness: 54
             };
           });
         }
