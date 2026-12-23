@@ -801,6 +801,10 @@
         const remote = rows[0].data;
         const remoteTs = Number(remote._updatedAt || Date.parse(rows[0].updated_at || '') || 0);
         const localTs = Number(S._updatedAt || 0);
+        // Gunakan timestamp khusus transaksi (_txUpdatedAt) agar update harga IDX di komputer TIDAK menimpa edit transaksi dari HP
+        const remoteTxTs = Number(remote._txUpdatedAt || remoteTs || 0);
+        const localTxTs = Number(S._txUpdatedAt || 0);
+        const preferRemoteTx = remoteTxTs >= localTxTs;
         const localDeleted = Array.isArray(S._deletedTxIds) ? S._deletedTxIds : [];
         const remoteDeleted = Array.isArray(remote._deletedTxIds) ? remote._deletedTxIds : [];
         const deletedSet = new Set([...localDeleted, ...remoteDeleted]);
@@ -814,8 +818,8 @@
           }
         };
         const localTxArr = (S._isDefaultSample === true && remote._isDefaultSample !== true) ? [] : (Array.isArray(S.tx) ? S.tx : []);
-        const remoteTxArr = (remote._isDefaultSample === true && S._isDefaultSample !== true) ? [] : (Array.isArray(remote.tx) ? remote.tx : []);
-        if (remoteTs >= localTs) {
+        const remoteTxArr = (remote._isDefaultSample === true && remote._isDefaultSample !== true) ? [] : (Array.isArray(remote.tx) ? remote.tx : []);
+        if (preferRemoteTx) {
           localTxArr.forEach(t => addTx(t, false));
           remoteTxArr.forEach(t => addTx(t, true));
         } else {
@@ -842,6 +846,7 @@
             prevPx: basePrevPx,
             _deletedTxIds: Array.from(deletedSet),
             _isDefaultSample: Boolean(S._isDefaultSample && remote._isDefaultSample),
+            _txUpdatedAt: Math.max(localTxTs, remoteTxTs),
             _updatedAt: Math.max(localTs, remoteTs)
           };
           S.dh = S.dh || {};
@@ -1867,6 +1872,8 @@
 
         let eq = 0;
         let isLive = false;
+        let heldCost = 0;
+        Object.keys(posCost).forEach(code => { heldCost += posCost[code] || 0; });
         if (dStr === todayStr) {
           eq = Math.round(Number(c.mv) || 0);
           isLive = true;
@@ -1874,11 +1881,9 @@
           eq = Math.round(eqHist[dStr]);
           isLive = true;
         } else {
-          let heldCost = 0;
-          Object.keys(posCost).forEach(code => { heldCost += posCost[code] || 0; });
-          eq = Math.round(heldCost + cumDiv);
+          eq = Math.round(heldCost);
         }
-        points.push({ date: dStr, eq, isLive });
+        points.push({ date: dStr, eq, isLive, cost: Math.round(heldCost) });
       }
       return points;
     }
@@ -1986,10 +1991,32 @@
           return { dateKey: ym + '-01', label: `${MN[Math.max(0, parseInt(m, 10) - 1)]} ${y}`, eq: cur, diff, pct };
         });
       } else {
+        // Hitung P&L hari ini murni dari selisih harga penutupan kemarin (prevPx) × lembar saham
+        const todayStr = new Date().toISOString().slice(0, 10);
+        const todayDayPnl = Math.round((c.hold || []).reduce((acc, h) => {
+          const prevPx = (S.prevPx && S.prevPx[h.code] > 0) ? S.prevPx[h.code] : h.last;
+          return acc + ((h.last - prevPx) * h.sh);
+        }, 0));
+        const hasPrevPx = (c.hold || []).some(h => S.prevPx && S.prevPx[h.code] > 0);
+
         rawRows = allPts.map((p, i) => {
-          const prev = i > 0 ? allPts[i - 1].eq : p.eq;
-          const diff = p.eq - prev;
-          const pct = prev > 0 ? (diff / prev) * 100 : 0;
+          let diff = 0;
+          let base = p.eq;
+          if (p.date === todayStr && hasPrevPx) {
+            diff = todayDayPnl;
+            base = p.eq - diff;
+          } else if (i > 0) {
+            const prevPt = allPts[i - 1];
+            if (p.isLive && prevPt.isLive) {
+              diff = p.eq - prevPt.eq;
+              base = prevPt.eq;
+            } else {
+              // Jangan campur modal historis dengan nilai pasar hari lain supaya tidak muncul spike palsu
+              diff = 0;
+              base = p.eq;
+            }
+          }
+          const pct = base > 0 ? (diff / base) * 100 : 0;
           return { dateKey: p.date, label: fmtShortDateID(p.date), eq: p.eq, diff, pct };
         });
       }
@@ -3150,6 +3177,7 @@
             if (!S._deletedTxIds.includes(id)) S._deletedTxIds.push(id);
             S.tx = S.tx.filter(x => x.id !== id);
             S._isDefaultSample = false;
+            S._txUpdatedAt = Date.now();
             ui.pendDel = null;
             autoProcessMaturedDividends(false);
             save();
@@ -3199,6 +3227,8 @@
               const data = JSON.parse(ev.target.result);
               if (!data || !Array.isArray(data.tx)) throw new Error('Format salah');
               S = { ...JSON.parse(JSON.stringify(DEFAULT_STATE)), ...data };
+              S._isDefaultSample = false;
+              S._txUpdatedAt = Date.now();
               save();
               render();
               toast('Backup berhasil dipulihkan');
@@ -3351,6 +3381,7 @@
         S.tx.push(tx);
       }
       S._isDefaultSample = false;
+      S._txUpdatedAt = Date.now();
       if (ui.txType === 'beli' && KNOWN_DIVS[code] && (!S.dh || !Array.isArray(S.dh[code]) || !S.dh[code].length)) {
         S.dh = S.dh || {};
         S.dh[code] = KNOWN_DIVS[code].map(x => ({ ...x }));
