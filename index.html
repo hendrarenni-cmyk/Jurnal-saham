@@ -700,6 +700,7 @@
       txType: 'beli',
       divChartMode: 'proyeksi',
       selectedDivMonthIdx: null,
+      selectedDivCardIdx: null,
       statSub: 'portfolio',
       statRange: 'YTD',
       statReturnMode: 'daily',
@@ -1731,11 +1732,11 @@
               const mShort = SHORT_MN[(m.m || 1) - 1] || mName;
               const yr = m.y || (m.ym ? m.ym.slice(0, 4) : '');
               const hasDiv = m.sum > 0 && Array.isArray(m.items) && m.items.length > 0;
-              const isSel = ui.selectedDivMonthIdx === idx;
+              const isSel = ui.selectedDivCardIdx === idx;
               const allDone = hasDiv && m.items.every(i => isReceived(i.code, m.ym));
               if (!hasDiv) {
                 return `
-                  <button type="button" data-desk-month-card="${idx}" class="text-left rounded-xl lg:rounded-2xl p-2.5 lg:p-4 min-h-[96px] lg:min-h-[132px] flex flex-col justify-between transition min-w-0"
+                  <button type="button" data-desk-month-card="${idx}" data-has-div="0" class="text-left rounded-xl lg:rounded-2xl p-2.5 lg:p-4 min-h-[96px] lg:min-h-[132px] flex flex-col justify-between transition min-w-0"
                     style="background: var(--bg-input); border: ${isSel ? '2px solid #F59E0B' : '1px dashed var(--border)'}; opacity: 0.72;">
                     <div class="flex items-center justify-between gap-1 w-full min-w-0">
                       <span class="inline-flex items-center gap-1 text-[10.5px] lg:text-xs font-bold muted truncate">
@@ -1753,7 +1754,7 @@
                 `;
               }
               return `
-                <button type="button" data-desk-month-card="${idx}" class="text-left rounded-xl lg:rounded-2xl p-2.5 lg:p-4 min-h-[96px] lg:min-h-[132px] flex flex-col justify-between transition hover:brightness-110 min-w-0"
+                <button type="button" data-desk-month-card="${idx}" data-has-div="1" class="text-left rounded-xl lg:rounded-2xl p-2.5 lg:p-4 min-h-[96px] lg:min-h-[132px] flex flex-col justify-between transition hover:brightness-110 min-w-0"
                   style="background: rgba(16, 185, 129, 0.06); border: ${isSel ? '2px solid #F59E0B' : '1px solid rgba(16, 185, 129, 0.35)'};">
                   <div class="flex items-center justify-between gap-1 w-full min-w-0">
                     <span class="inline-flex items-center gap-1 text-[10.5px] lg:text-xs font-bold truncate">
@@ -1778,42 +1779,7 @@
               `;
             }).join('')}
           </div>
-          ${(ui.selectedDivMonthIdx !== null && c.divMonths[ui.selectedDivMonthIdx]) ? (() => {
-            const sm = c.divMonths[ui.selectedDivMonthIdx];
-            return `
-              <div class="mt-3 lg:mt-4 rounded-xl lg:rounded-2xl p-3 lg:p-4 border" style="background: var(--bg-input); border-color: var(--amber-bd);">
-                <div class="flex items-center justify-between gap-2 mb-2.5">
-                  <div class="text-xs lg:text-sm font-extrabold">${esc(sm.label)} &bull; <span class="up tabular">${sm.sum ? fmtRp(sm.sum) : 'Rp 0'}</span></div>
-                  <button type="button" id="closeDeskMonthCardBtn" class="text-[11px] lg:text-xs font-bold px-2.5 py-1 rounded-lg muted card-2">Tutup</button>
-                </div>
-                ${sm.items && sm.items.length ? `
-                  <div class="grid grid-cols-1 lg:grid-cols-2 gap-2">
-                    ${sm.items.map(i => {
-                      const done = isReceived(i.code, sm.ym);
-                      return `
-                        <div class="card-2 rounded-xl px-3 py-2 flex items-center justify-between gap-2">
-                          <div class="flex items-center gap-2 min-w-0">
-                            ${logoBadge(i.code)}
-                            <div class="min-w-0">
-                              <div class="text-xs font-extrabold">${esc(i.code)}</div>
-                              <div class="text-[10.5px] muted tabular">${fmtRp(i.dps)}/lbr</div>
-                            </div>
-                          </div>
-                          <div class="text-right shrink-0">
-                            <div class="text-xs font-extrabold tabular">${fmtRp(i.a)}</div>
-                            ${done
-                              ? `<span class="up-pill text-[9.5px] font-bold px-1.5 py-0.5 rounded-full">&checkmark; Diterima</span>`
-                              : `<span class="text-[9.5px] muted font-semibold">Otomatis saat cair</span>`
-                            }
-                          </div>
-                        </div>
-                      `;
-                    }).join('')}
-                  </div>
-                ` : `<div class="text-xs muted">Tidak ada jadwal dividen di bulan ini.</div>`}
-              </div>
-            `;
-          })() : ''}
+          <div id="deskMonthCardDetail">${(ui.selectedDivCardIdx !== null && c.divMonths[ui.selectedDivCardIdx]) ? buildDeskMonthCardDetailHtml(c.divMonths[ui.selectedDivCardIdx]) : ''}</div>
         </div>
 
         <!-- Rincian Jadwal Bulanan -->
@@ -2040,14 +2006,18 @@
       const points = [];
 
       for (const dStr of allDates) {
+        let dayFlow = 0;
         while (txIdx < txs.length && txs[txIdx].date <= dStr) {
           const t = txs[txIdx];
           if (t.type === 'beli') {
             const sh = (t.lot || 0) * 100;
+            const buyAmt = sh * (t.price || 0);
             posSh[t.code] = (posSh[t.code] || 0) + sh;
-            posCost[t.code] = (posCost[t.code] || 0) + sh * (t.price || 0);
+            posCost[t.code] = (posCost[t.code] || 0) + buyAmt;
+            if (t.date === dStr) dayFlow += buyAmt;
           } else if (t.type === 'jual') {
             const sh = (t.lot || 0) * 100;
+            const sellAmt = sh * (t.price || 0);
             const prevSh = posSh[t.code] || 0;
             if (prevSh > 0) {
               const avg = (posCost[t.code] || 0) / prevSh;
@@ -2055,6 +2025,7 @@
               posSh[t.code] = Math.max(0, prevSh - soldSh);
               posCost[t.code] = Math.max(0, (posCost[t.code] || 0) - avg * soldSh);
             }
+            if (t.date === dStr) dayFlow -= sellAmt;
           } else if (t.type === 'dividen') {
             cumDiv += (t.amt || 0);
           }
@@ -2065,41 +2036,44 @@
         let isLive = false;
         let heldCost = 0;
         let heldMvHist = 0;
-        let allHaveHist = false;
+        let fromHist = false;
         const heldCodes = Object.keys(posSh).filter(code => (posSh[code] || 0) > 0);
         heldCodes.forEach(code => { heldCost += posCost[code] || 0; });
 
         if (dStr === todayStr) {
           eq = Math.round(Number(c.mv) || 0);
           isLive = true;
-        } else if (eqHist[dStr] > 0) {
-          eq = Math.round(eqHist[dStr]);
-          isLive = true;
-        } else if (heldCodes.length > 0 && S.pxHist && typeof S.pxHist === 'object') {
-          let ok = true;
-          for (const code of heldCodes) {
-            const mp = S.pxHist[code];
-            if (!mp || typeof mp !== 'object') { ok = false; break; }
-            let pxVal = mp[dStr];
-            if (!(pxVal > 0)) {
-              // Cari harga penutupan hari bursa terakhir sebelum dStr (untuk akhir pekan / libur)
-              const prevDates = Object.keys(mp).filter(k => k <= dStr).sort();
-              if (prevDates.length > 0) pxVal = mp[prevDates[prevDates.length - 1]];
-            }
-            if (!(pxVal > 0)) { ok = false; break; }
-            heldMvHist += (posSh[code] || 0) * pxVal;
-          }
-          if (ok && heldMvHist > 0) {
-            allHaveHist = true;
-            eq = Math.round(heldMvHist);
-            isLive = true;
-          } else {
-            eq = Math.round(heldCost);
-          }
         } else {
-          eq = Math.round(heldCost);
+          // Utamakan harga penutupan historis asli (pxHist) agar tidak terdampak snapshot lama yang belum lengkap
+          if (heldCodes.length > 0 && S.pxHist && typeof S.pxHist === 'object') {
+            let ok = true;
+            for (const code of heldCodes) {
+              const mp = S.pxHist[code];
+              if (!mp || typeof mp !== 'object') { ok = false; break; }
+              let pxVal = mp[dStr];
+              if (!(pxVal > 0)) {
+                const prevDates = Object.keys(mp).filter(k => k <= dStr).sort();
+                if (prevDates.length > 0) pxVal = mp[prevDates[prevDates.length - 1]];
+              }
+              if (!(pxVal > 0)) { ok = false; break; }
+              heldMvHist += (posSh[code] || 0) * pxVal;
+            }
+            if (ok && heldMvHist > 0) {
+              fromHist = true;
+              eq = Math.round(heldMvHist);
+              isLive = true;
+            }
+          }
+          if (!fromHist) {
+            if (eqHist[dStr] > 0) {
+              eq = Math.round(eqHist[dStr]);
+              isLive = true;
+            } else {
+              eq = Math.round(heldCost);
+            }
+          }
         }
-        points.push({ date: dStr, eq, isLive, cost: Math.round(heldCost) });
+        points.push({ date: dStr, eq, isLive, fromHist, cost: Math.round(heldCost), flow: Math.round(dayFlow) });
       }
       return points;
     }
@@ -2318,19 +2292,26 @@
       const visPts = filterPointsByRange(allPts, ui.statRange);
       const ranges = ['1W', '1M', '3M', 'YTD', '1Y', 'All'];
 
-      // Tabel Total Equity Return (Harian / Bulanan)
+      // Tabel Total Equity Return (Harian / Bulanan) — murni return harga, tanpa menghitung tambah/tarik modal saham
       let rawRows = [];
       if (ui.statReturnMode === 'monthly') {
         const byYm = {};
-        allPts.forEach(p => { byYm[p.date.slice(0, 7)] = p; });
+        const flowByYm = {};
+        allPts.forEach(p => {
+          const ym = p.date.slice(0, 7);
+          byYm[ym] = p;
+          flowByYm[ym] = (flowByYm[ym] || 0) + (p.flow || 0);
+        });
         const yms = Object.keys(byYm).sort();
         rawRows = yms.map((ym, i) => {
           const cur = byYm[ym].eq;
           const prev = i > 0 ? byYm[yms[i - 1]].eq : cur;
-          const diff = cur - prev;
-          const pct = prev > 0 ? (diff / prev) * 100 : 0;
+          const mFlow = i > 0 ? (flowByYm[ym] || 0) : 0;
+          const diff = i > 0 ? ((cur - prev) - mFlow) : 0;
+          const base = i > 0 ? (prev + Math.max(0, mFlow)) : cur;
+          const pct = base > 0 ? (diff / base) * 100 : 0;
           const [y, m] = ym.split('-');
-          return { dateKey: ym + '-01', label: `${MN[Math.max(0, parseInt(m, 10) - 1)]} ${y}`, eq: cur, diff, pct };
+          return { dateKey: ym + '-01', label: `${MN[Math.max(0, parseInt(m, 10) - 1)]} ${y}`, eq: cur, diff: Math.round(diff), pct };
         });
       } else {
         // Hitung P&L hari ini murni dari selisih harga penutupan kemarin (prevPx) × lembar saham
@@ -2349,17 +2330,20 @@
             base = p.eq - diff;
           } else if (i > 0) {
             const prevPt = allPts[i - 1];
-            if (p.isLive && prevPt.isLive) {
-              diff = p.eq - prevPt.eq;
-              base = prevPt.eq;
+            const bothHist = p.fromHist && prevPt.fromHist;
+            const bothLive = p.isLive && prevPt.isLive;
+            if (bothHist || (bothLive && !p.fromHist && !prevPt.fromHist)) {
+              const flow = p.flow || 0;
+              diff = (p.eq - prevPt.eq) - flow;
+              base = prevPt.eq + Math.max(0, flow);
             } else {
-              // Jangan campur modal historis dengan nilai pasar hari lain supaya tidak muncul spike palsu
+              // Jangan campur sumber snapshot lama dengan harga historis/modal supaya tidak muncul spike palsu
               diff = 0;
               base = p.eq;
             }
           }
           const pct = base > 0 ? (diff / base) * 100 : 0;
-          return { dateKey: p.date, label: fmtShortDateID(p.date), eq: p.eq, diff, pct };
+          return { dateKey: p.date, label: fmtShortDateID(p.date), eq: p.eq, diff: Math.round(diff), pct };
         });
       }
 
@@ -2412,20 +2396,20 @@
               <option value="ALL" ${ui.statReturnPeriod === 'ALL' ? 'selected' : ''}>Semua</option>
             </select>
           </div>
-          <div class="grid grid-cols-3 text-[11px] font-bold muted pb-2 border-b" style="border-color: var(--border);">
-            <div>Tanggal</div>
-            <div class="text-center">Ekuitas</div>
-            <div class="text-right">P&amp;L</div>
+          <div class="grid grid-cols-[0.9fr_0.95fr_1.5fr] gap-1 text-[11px] font-bold muted pb-2 border-b" style="border-color: var(--border);">
+            <div class="whitespace-nowrap">Tanggal</div>
+            <div class="text-right whitespace-nowrap">Ekuitas</div>
+            <div class="text-right whitespace-nowrap">P&amp;L</div>
           </div>
           <div class="divide-y" style="border-color: var(--border);">
             ${tableRows.map(r => {
               const sign = r.diff > 0 ? '+' : (r.diff < 0 ? '-' : '');
               const colCls = r.diff > 0 ? 'up' : (r.diff < 0 ? 'dn' : 'muted');
               return `
-                <div class="grid grid-cols-3 items-center py-2.5 text-xs tabular" style="border-color: var(--border);">
-                  <div class="font-semibold">${esc(r.label)}</div>
-                  <div class="text-center font-semibold">${fmtNum(Math.round(r.eq))}</div>
-                  <div class="text-right font-bold ${colCls}">${sign}${fmtNum(Math.abs(Math.round(r.diff)))} (${r.diff > 0 ? '+' : ''}${r.pct.toFixed(2)}%)</div>
+                <div class="grid grid-cols-[0.9fr_0.95fr_1.5fr] gap-1 items-center py-2.5 text-[11px] sm:text-xs tabular" style="border-color: var(--border);">
+                  <div class="font-semibold whitespace-nowrap">${esc(r.label)}</div>
+                  <div class="text-right font-semibold whitespace-nowrap">${fmtNum(Math.round(r.eq))}</div>
+                  <div class="text-right font-bold whitespace-nowrap ${colCls}">${sign}${fmtNum(Math.abs(Math.round(r.diff)))} (${r.diff > 0 ? '+' : ''}${r.pct.toFixed(2)}%)</div>
                 </div>
               `;
             }).join('') || '<div class="text-xs muted py-4 text-center">Belum ada data pada rentang ini.</div>'}
@@ -3402,6 +3386,70 @@
       m.classList.add('flex');
     }
 
+    function buildDeskMonthCardDetailHtml(sm) {
+      if (!sm) return '';
+      const isRec = (code, ym) => (S.tx || []).some(t => t.type === 'dividen' && t.code === code && (t.date || '').slice(0, 7) === ym);
+      return `
+        <div class="mt-3 lg:mt-4 rounded-xl lg:rounded-2xl p-3 lg:p-4 border" style="background: var(--bg-input); border-color: var(--amber-bd);">
+          <div class="flex items-center justify-between gap-2 mb-2.5">
+            <div class="text-xs lg:text-sm font-extrabold">${esc(sm.label)} &bull; <span class="up tabular">${sm.sum ? fmtRp(sm.sum) : 'Rp 0'}</span></div>
+            <button type="button" id="closeDeskMonthCardBtn" class="text-[11px] lg:text-xs font-bold px-2.5 py-1 rounded-lg muted card-2">Tutup</button>
+          </div>
+          ${sm.items && sm.items.length ? `
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-2">
+              ${sm.items.map(i => {
+                const done = isRec(i.code, sm.ym);
+                return `
+                  <div class="card-2 rounded-xl px-3 py-2 flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2 min-w-0">
+                      ${logoBadge(i.code)}
+                      <div class="min-w-0">
+                        <div class="text-xs font-extrabold">${esc(i.code)}</div>
+                        <div class="text-[10.5px] muted tabular">${fmtRp(i.dps)}/lbr</div>
+                      </div>
+                    </div>
+                    <div class="text-right shrink-0">
+                      <div class="text-xs font-extrabold tabular">${fmtRp(i.a)}</div>
+                      ${done
+                        ? `<span class="up-pill text-[9.5px] font-bold px-1.5 py-0.5 rounded-full">&checkmark; Diterima</span>`
+                        : `<span class="text-[9.5px] muted font-semibold">Otomatis saat cair</span>`
+                      }
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          ` : `<div class="text-xs muted">Tidak ada jadwal dividen di bulan ini.</div>`}
+        </div>
+      `;
+    }
+
+    function updateDeskMonthCardUI(idx) {
+      ui.selectedDivCardIdx = idx;
+      document.querySelectorAll('[data-desk-month-card]').forEach(el => {
+        const cardIdx = parseInt(el.dataset.deskMonthCard, 10);
+        const hasDiv = el.dataset.hasDiv === '1';
+        if (cardIdx === idx) {
+          el.style.border = '2px solid #F59E0B';
+        } else {
+          el.style.border = hasDiv ? '1px solid rgba(16, 185, 129, 0.35)' : '1px dashed var(--border)';
+        }
+      });
+      const box = document.getElementById('deskMonthCardDetail');
+      if (!box) return;
+      if (idx === null || idx === undefined) {
+        box.innerHTML = '';
+        return;
+      }
+      const cNow = calc();
+      const sm = cNow.divMonths && cNow.divMonths[idx];
+      box.innerHTML = sm ? buildDeskMonthCardDetailHtml(sm) : '';
+      const closeBtn = document.getElementById('closeDeskMonthCardBtn');
+      if (closeBtn) {
+        closeBtn.addEventListener('click', () => updateDeskMonthCardUI(null));
+      }
+    }
+
     function bindDynamicEvents() {
       document.querySelectorAll('[data-top-tab]').forEach(btn => {
         btn.addEventListener('click', () => { ui.nav = 'portofolio'; ui.topTab = btn.dataset.topTab; render(); });
@@ -3564,15 +3612,13 @@
       document.querySelectorAll('[data-desk-month-card]').forEach(btn => {
         btn.addEventListener('click', () => {
           const idx = parseInt(btn.dataset.deskMonthCard, 10);
-          ui.selectedDivMonthIdx = ui.selectedDivMonthIdx === idx ? null : idx;
-          render();
+          updateDeskMonthCardUI(ui.selectedDivCardIdx === idx ? null : idx);
         });
       });
       const closeDeskCardBtn = document.getElementById('closeDeskMonthCardBtn');
       if (closeDeskCardBtn) {
         closeDeskCardBtn.addEventListener('click', () => {
-          ui.selectedDivMonthIdx = null;
-          render();
+          updateDeskMonthCardUI(null);
         });
       }
 
