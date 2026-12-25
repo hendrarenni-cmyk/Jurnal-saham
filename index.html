@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0B1120" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Jurnal Trading Saham — Dashboard IDX</title>
+  <title>HOKA TRADING PRO — Dashboard IDX</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -1523,7 +1523,16 @@
                             <div class="font-bold tabular">${esc(fmtDMY(it.date || '-'))}</div>
                             ${it.note ? `<div class="text-[10.5px] muted leading-snug mt-0.5">${esc(fmtDivNote(it.note))}</div>` : ''}
                           </div>
-                          <div class="font-extrabold up tabular whitespace-nowrap">${fmtRp(it.amt)}</div>
+                          <div class="flex items-center gap-2 shrink-0">
+                            <div class="font-extrabold up tabular whitespace-nowrap">${fmtRp(it.amt)}</div>
+                            <button type="button" data-share-div="${it.id}" aria-label="Bagikan dividen" title="Bagikan detail dividen"
+                              class="w-7 h-7 rounded-lg card-2 muted flex items-center justify-center shrink-0 hover:brightness-110">
+                              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>
+                                <path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/>
+                              </svg>
+                            </button>
+                          </div>
                         </div>
                       `).join('')}
                     </div>
@@ -2305,10 +2314,11 @@
         const yms = Object.keys(byYm).sort();
         rawRows = yms.map((ym, i) => {
           const cur = byYm[ym].eq;
-          const prev = i > 0 ? byYm[yms[i - 1]].eq : cur;
-          const mFlow = i > 0 ? (flowByYm[ym] || 0) : 0;
-          const diff = i > 0 ? ((cur - prev) - mFlow) : 0;
-          const base = i > 0 ? (prev + Math.max(0, mFlow)) : cur;
+          const prev = i > 0 ? byYm[yms[i - 1]].eq : 0;
+          const mFlow = flowByYm[ym] || 0;
+          // Bulan pertama (prev = 0): P&L = ekuitas akhir bulan - total modal bersih masuk bulan tersebut
+          const diff = (cur - prev) - mFlow;
+          const base = i > 0 ? (prev + Math.max(0, mFlow)) : Math.max(0, mFlow);
           const pct = base > 0 ? (diff / base) * 100 : 0;
           const [y, m] = ym.split('-');
           return { dateKey: ym + '-01', label: `${MN[Math.max(0, parseInt(m, 10) - 1)]} ${y}`, eq: cur, diff: Math.round(diff), pct };
@@ -2347,12 +2357,42 @@
         });
       }
 
-      // Filter rentang tabel return
+      // Filter rentang tabel return & lewati hari libur bursa (akhir pekan + libur IDX) di mode Harian
+      const tradedDates = new Set();
+      let minHistDate = '9999-99-99', maxHistDate = '0000-00-00';
+      if (S.pxHist && typeof S.pxHist === 'object') {
+        Object.values(S.pxHist).forEach(mp => {
+          if (!mp || typeof mp !== 'object') return;
+          Object.keys(mp).forEach(d => {
+            if (/^\d{4}-\d{2}-\d{2}$/.test(d) && mp[d] > 0) {
+              tradedDates.add(d);
+              if (d < minHistDate) minHistDate = d;
+              if (d > maxHistDate) maxHistDate = d;
+            }
+          });
+        });
+      }
+      const fixedHolidaysMM_DD = new Set(['01-01', '12-24', '12-25', '12-31']);
+      const isIdxTradingDay = (ds) => {
+        const dt = new Date(ds + 'T00:00:00Z');
+        if (isNaN(dt.getTime())) return true;
+        const dow = dt.getUTCDay();
+        if (dow === 0 || dow === 6) return false; // Sabtu & Minggu
+        if (tradedDates.size > 0 && ds >= minHistDate && ds <= maxHistDate) {
+          return tradedDates.has(ds); // Otomatis lewati semua libur nasional / cuti bersama IDX
+        }
+        if (fixedHolidaysMM_DD.has(ds.slice(5))) return false;
+        return true;
+      };
+
       const todayD = new Date(new Date().toISOString().slice(0, 10) + 'T00:00:00Z');
       let tblCut = '0000-01-01';
       if (ui.statReturnPeriod === '1M') tblCut = new Date(todayD.getTime() - 31 * 86400000).toISOString().slice(0, 10);
       else if (ui.statReturnPeriod === '3M') tblCut = new Date(todayD.getTime() - 92 * 86400000).toISOString().slice(0, 10);
-      const tableRows = rawRows.filter(r => r.dateKey >= tblCut).reverse().slice(0, 60);
+      const tableRows = rawRows
+        .filter(r => r.dateKey >= tblCut && (ui.statReturnMode === 'monthly' || isIdxTradingDay(r.dateKey)))
+        .reverse()
+        .slice(0, 60);
 
       return `
         <div class="card rounded-2xl overflow-hidden mb-3">
@@ -2546,6 +2586,12 @@
 
     function renderRiwayat() {
       const MN = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+      const fmtDateID = ds => {
+        const p = String(ds || '').split('-');
+        if (p.length !== 3) return ds || '';
+        const mi = Math.max(0, Math.min(11, parseInt(p[1], 10) - 1));
+        return `${parseInt(p[2], 10)} ${MN[mi] || p[1]} ${p[0]}`;
+      };
       const fmtYm = ym => {
         const [y, m] = ym.split('-');
         return `${MN[Math.max(0, parseInt(m, 10) - 1)] || m} ${y}`;
@@ -2590,29 +2636,35 @@
           </div>
         </div>
         <div class="card rounded-2xl divide-y" style="border-color: var(--border);">
-          ${txs.map(x => `
+          ${txs.map(x => {
+            const grossVal = x.type === 'dividen' ? 0 : Math.round((Number(x.lot) || 0) * 100 * (Number(x.price) || 0));
+            return `
             <div class="p-3.5 flex items-center justify-between gap-2" style="border-color: var(--border);">
               <div class="min-w-0">
                 <div class="flex items-center gap-1.5 flex-wrap">
                   <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full uppercase ${x.type === 'beli' ? 'up-pill' : x.type === 'jual' ? 'dn-pill' : 'chip-amber'}">${x.type}</span>
                   <span class="text-sm font-extrabold">${esc(x.code)}</span>
-                  <span class="text-[11px] muted tabular">${esc(x.date)}</span>
+                  <span class="text-[11px] muted tabular whitespace-nowrap">${esc(fmtDateID(x.date))}</span>
                 </div>
                 <div class="text-xs font-semibold tabular mt-1">
-                  ${x.type === 'dividen' ? fmtRp(x.amt) : `${fmtNum(x.lot)} lot @ ${fmtRp(x.price)}${x.fee ? ` <span class="muted font-normal">• fee ${fmtRp(x.fee)}</span>` : ''}`}
+                  ${x.type === 'dividen' ? fmtRp(x.amt) : `${fmtNum(x.lot)} lot @ ${fmtRp(x.price)}`}
                 </div>
                 ${x.note ? `<div class="text-[11px] muted truncate mt-0.5">${esc(x.note)}</div>` : ''}
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
-                <button type="button" data-edit-tx="${x.id}" class="chip-amber text-[11px] font-bold px-2.5 py-1.5 rounded-lg">
+                ${x.type !== 'dividen' ? `<div class="text-right mr-0.5"><div class="text-[9.5px] muted leading-tight">Total ${x.type === 'beli' ? 'beli' : 'jual'}</div><div class="text-[11px] font-bold tabular leading-tight">${fmtRp(grossVal)}</div></div>` : ''}
+                <button type="button" data-edit-tx="${x.id}" class="chip-amber text-[10px] font-bold px-2 py-1 rounded-md">
                   Ubah
                 </button>
-                <button type="button" data-del-tx="${x.id}" class="text-[11px] font-bold px-2.5 py-1.5 rounded-lg ${ui.pendDel === x.id ? 'dn-pill' : 'card-2 muted'}">
-                  ${ui.pendDel === x.id ? 'Yakin?' : 'Hapus'}
+                <button type="button" data-del-tx="${x.id}" aria-label="Hapus" title="Hapus" class="p-1.5 rounded-md flex items-center justify-center ${ui.pendDel === x.id ? 'dn-pill text-[10px] font-bold px-2' : 'card-2 muted'}">
+                  ${ui.pendDel === x.id
+                    ? 'Yakin?'
+                    : `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>`
+                  }
                 </button>
               </div>
-            </div>
-          `).join('') || '<div class="p-6 text-center text-xs muted">Tidak ada transaksi sesuai filter ini.</div>'}
+            </div>`;
+          }).join('') || '<div class="p-6 text-center text-xs muted">Tidak ada transaksi sesuai filter ini.</div>'}
         </div>
       `;
     }
@@ -3231,7 +3283,7 @@
         html = `
           <div class="mb-3 px-0.5 flex items-center justify-between gap-2">
             <div class="min-w-0">
-              <h1 class="text-lg font-extrabold truncate">Jurnal Trading Saham</h1>
+              <h1 class="text-lg font-extrabold truncate">HOKA TRADING PRO</h1>
               <p class="text-[11px] muted">Ringkasan Portofolio IDX</p>
             </div>
             <button type="button" data-nav="portofolio" class="chip-amber text-xs font-bold px-3 py-1.5 rounded-xl shrink-0">Holdings</button>
@@ -3482,6 +3534,12 @@
             render();
             toast(`Harga ${code} diperbarui`);
           }
+        });
+      });
+      document.querySelectorAll('[data-share-div]').forEach(btn => {
+        btn.addEventListener('click', e => {
+          e.stopPropagation();
+          openShareDivModal(btn.dataset.shareDiv);
         });
       });
       document.querySelectorAll('[data-share-code]').forEach(btn => {
@@ -4222,27 +4280,38 @@
     document.getElementById('autoFetchIdxBtn').addEventListener('click', () => oneClickFetchIdxPrices(true));
 
     let currentShareStock = null;
+    let currentShareDiv = null;
 
     function openShareModal(code) {
       const h = calc().hold.find(x => x.code === code);
       if (!h) return;
+      currentShareDiv = null;
       currentShareStock = h;
       const isUp = h.pl >= 0;
       const plColor = isUp ? '#34D399' : '#FB7185';
       const [c1, c2] = getLogoColors(h.code);
+      const cleanCode = String(h.code || '').trim().toUpperCase();
+      const logoUrl = `https://assets.stockbit.com/logos/companies/${encodeURIComponent(cleanCode)}.png`;
+      const compName = (typeof IDX_NAMES !== 'undefined' && IDX_NAMES[cleanCode]) ? IDX_NAMES[cleanCode] : 'Saham IDX';
       const todayLabel = new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
 
       document.getElementById('shareCardPreview').innerHTML = `
         <div class="flex items-center justify-between mb-4">
-          <div class="text-[11px] font-bold tracking-wider uppercase" style="color: #94A3B8;">Jurnal Trading Saham</div>
+          <div class="text-[11px] font-bold tracking-wider uppercase" style="color: #94A3B8;">HOKA TRADING PRO</div>
           <div class="text-[11px] font-semibold" style="color: #64748B;">${todayLabel}</div>
         </div>
         <div class="flex items-center gap-3 mb-5">
-          <div class="w-11 h-11 rounded-2xl flex items-center justify-center text-xs font-extrabold text-white shadow-md"
-            style="background: linear-gradient(135deg, ${c1}, ${c2});">${esc(h.code.slice(0, 3))}</div>
-          <div>
-            <div class="text-xl font-extrabold tracking-tight" style="color: #F8FAFC;">${esc(h.code)}</div>
-            <div class="text-xs font-medium" style="color: #94A3B8;">${fmtNum(h.lots)} lot &bull; IDX</div>
+          <div class="w-12 h-12 rounded-2xl shrink-0 shadow-md relative overflow-hidden flex items-center justify-center text-xs font-extrabold text-white"
+            style="background: linear-gradient(135deg, ${c1}, ${c2});">
+            <span>${esc(cleanCode.slice(0, 3))}</span>
+            <img src="${logoUrl}" alt="${esc(cleanCode)}" class="absolute inset-0 w-full h-full object-cover rounded-2xl" onerror="this.remove()" />
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-baseline gap-2 flex-wrap">
+              <span class="text-xl font-extrabold tracking-tight leading-tight" style="color: #F8FAFC;">${esc(cleanCode)}</span>
+              <span class="text-[11px] font-semibold leading-snug" style="color: #CBD5E1;">${esc(compName)}</span>
+            </div>
+            <div class="text-xs font-medium mt-0.5" style="color: #94A3B8;">${fmtNum(h.lots)} lot &bull; IDX</div>
           </div>
         </div>
         <div class="rounded-2xl p-4 mb-4 border" style="background: rgba(15, 23, 42, 0.85); border-color: #1E293B;">
@@ -4315,7 +4384,7 @@
         // Header
         ctx.fillStyle = '#94A3B8';
         ctx.font = '700 20px Inter, system-ui, sans-serif';
-        ctx.fillText('JURNAL TRADING SAHAM', 48, 72);
+        ctx.fillText('HOKA TRADING PRO', 48, 72);
         const todayLabel = new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
         ctx.fillStyle = '#64748B';
         ctx.textAlign = 'right';
@@ -4323,24 +4392,48 @@
         ctx.fillText(todayLabel, W - 48, 72);
         ctx.textAlign = 'left';
 
-        // Badge + ticker
-        const [c1, c2] = getLogoColors(h.code);
-        const ag = ctx.createLinearGradient(48, 118, 136, 206);
-        ag.addColorStop(0, c1); ag.addColorStop(1, c2);
-        roundRect(ctx, 48, 118, 88, 88, 24);
-        ctx.fillStyle = ag; ctx.fill();
-        ctx.fillStyle = '#FFFFFF';
-        ctx.textAlign = 'center';
-        ctx.font = '800 26px Inter, system-ui, sans-serif';
-        ctx.fillText(h.code.slice(0, 3), 92, 171);
-        ctx.textAlign = 'left';
-
-        ctx.fillStyle = '#F8FAFC';
-        ctx.font = '800 44px Inter, system-ui, sans-serif';
-        ctx.fillText(h.code, 160, 158);
-        ctx.fillStyle = '#94A3B8';
-        ctx.font = '600 24px Inter, system-ui, sans-serif';
-        ctx.fillText(`${fmtNum(h.lots)} lot • IDX`, 160, 194);
+        // Badge + ticker + full company name
+        const cleanCode = String(h.code || '').trim().toUpperCase();
+        const compName = (typeof IDX_NAMES !== 'undefined' && IDX_NAMES[cleanCode]) ? IDX_NAMES[cleanCode] : 'Saham IDX';
+        const [c1, c2] = getLogoColors(cleanCode);
+        const drawFallbackLogo = () => {
+          const ag = ctx.createLinearGradient(48, 118, 136, 206);
+          ag.addColorStop(0, c1); ag.addColorStop(1, c2);
+          ctx.save();
+          roundRect(ctx, 48, 118, 88, 88, 24);
+          ctx.fillStyle = ag; ctx.fill();
+          ctx.fillStyle = '#FFFFFF';
+          ctx.textAlign = 'center';
+          ctx.font = '800 26px Inter, system-ui, sans-serif';
+          ctx.fillText(cleanCode.slice(0, 3), 92, 171);
+          ctx.restore();
+        };
+        const finishCard = (logoImg) => {
+          if (logoImg) {
+            ctx.save();
+            roundRect(ctx, 48, 118, 88, 88, 24);
+            ctx.clip();
+            ctx.drawImage(logoImg, 48, 118, 88, 88);
+            ctx.restore();
+          } else {
+            drawFallbackLogo();
+          }
+          ctx.textAlign = 'left';
+          ctx.fillStyle = '#F8FAFC';
+          ctx.font = '800 42px Inter, system-ui, sans-serif';
+          ctx.fillText(cleanCode, 158, 156);
+          const codeW = ctx.measureText(cleanCode).width;
+          ctx.fillStyle = '#CBD5E1';
+          ctx.font = '600 18px Inter, system-ui, sans-serif';
+          const maxNameW = W - 48 - (158 + codeW + 14);
+          let dispName = compName;
+          while (dispName.length > 6 && ctx.measureText(dispName).width > maxNameW) {
+            dispName = dispName.slice(0, -2) + '…';
+          }
+          ctx.fillText(dispName, 158 + codeW + 14, 152);
+          ctx.fillStyle = '#94A3B8';
+          ctx.font = '600 22px Inter, system-ui, sans-serif';
+          ctx.fillText(`${fmtNum(h.lots)} lot • IDX`, 158, 192);
 
         // Main P/L Card
         const isUp = h.pl >= 0;
@@ -4383,9 +4476,241 @@
         ctx.fillStyle = '#64748B';
         ctx.textAlign = 'center';
         ctx.font = '600 18px Inter, system-ui, sans-serif';
-        ctx.fillText('Jurnal Trading Saham • IDX', W / 2, 874);
+        ctx.fillText('HOKA TRADING PRO • IDX', W / 2, 874);
 
-        cv.toBlob(blob => resolve(blob), 'image/png');
+          try {
+            cv.toBlob(blob => resolve(blob), 'image/png');
+          } catch (_) {
+            resolve(null);
+          }
+        };
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        let settled = false;
+        const done = (okImg) => { if (!settled) { settled = true; finishCard(okImg); } };
+        img.onload = () => done(img);
+        img.onerror = () => done(null);
+        setTimeout(() => done(null), 2000);
+        img.src = `https://assets.stockbit.com/logos/companies/${encodeURIComponent(cleanCode)}.png`;
+      });
+    }
+
+    function parseDivDetail(tx) {
+      const note = String(tx.note || '');
+      const cleanCode = String(tx.code || '').trim().toUpperCase();
+      const cumMatch = note.match(/cum\s+(\d{4}-\d{2}-\d{2})/i);
+      const lotMatch = note.match(/([\d.,]+)\s*lot/i);
+      const dpsMatch = note.match(/Rp\s*([\d.,]+)/i);
+      let cumStr = '-';
+      if (cumMatch) cumStr = fmtDMY(cumMatch[1]);
+      let lotVal = lotMatch ? lotMatch[1] : null;
+      let dpsStr = dpsMatch ? 'Rp ' + dpsMatch[1] : '-';
+      if (!lotVal) {
+        // Hitung lot historis pada tanggal dividen jika tidak ada di catatan
+        let sh = 0;
+        (S.tx || []).forEach(t => {
+          if (t.code === cleanCode && t.date <= (tx.date || '9999-12-31')) {
+            if (t.type === 'beli') sh += (t.lot || 0) * 100;
+            else if (t.type === 'jual') sh -= (t.lot || 0) * 100;
+          }
+        });
+        if (sh > 0) lotVal = fmtNum(sh / 100);
+      }
+      if (dpsStr === '-' && lotVal) {
+        const lNum = parseFloat(String(lotVal).replace(/\./g, '').replace(',', '.')) || 0;
+        if (lNum > 0) dpsStr = fmtRp(Math.round((Number(tx.amt) || 0) / (lNum * 100)));
+      }
+      return {
+        id: tx.id,
+        code: cleanCode,
+        compName: (typeof IDX_NAMES !== 'undefined' && IDX_NAMES[cleanCode]) ? IDX_NAMES[cleanCode] : 'Saham IDX',
+        date: tx.date || '',
+        dateDMY: fmtDMY(tx.date || '-'),
+        cumDMY: cumStr,
+        lotLabel: lotVal ? `${lotVal} lot` : '-',
+        dpsLabel: dpsStr,
+        amt: Number(tx.amt) || 0,
+        note: fmtDivNote(note)
+      };
+    }
+
+    function openShareDivModal(divId) {
+      const tx = (S.tx || []).find(t => String(t.id) === String(divId) && t.type === 'dividen');
+      if (!tx) return;
+      const d = parseDivDetail(tx);
+      currentShareStock = null;
+      currentShareDiv = d;
+      const [c1, c2] = getLogoColors(d.code);
+      const logoUrl = `https://assets.stockbit.com/logos/companies/${encodeURIComponent(d.code)}.png`;
+
+      document.getElementById('shareCardPreview').innerHTML = `
+        <div class="flex items-center justify-between mb-4">
+          <div class="text-[11px] font-bold tracking-wider uppercase" style="color: #94A3B8;">HOKA TRADING PRO</div>
+          <div class="text-[11px] font-semibold" style="color: #64748B;">${esc(d.dateDMY)}</div>
+        </div>
+        <div class="flex items-center gap-3 mb-5">
+          <div class="w-12 h-12 rounded-2xl shrink-0 shadow-md relative overflow-hidden flex items-center justify-center text-xs font-extrabold text-white"
+            style="background: linear-gradient(135deg, ${c1}, ${c2});">
+            <span>${esc(d.code.slice(0, 3))}</span>
+            <img src="${logoUrl}" alt="${esc(d.code)}" class="absolute inset-0 w-full h-full object-cover rounded-2xl" onerror="this.remove()" />
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-baseline gap-2 flex-wrap">
+              <span class="text-xl font-extrabold tracking-tight leading-tight" style="color: #F8FAFC;">${esc(d.code)}</span>
+              <span class="text-[11px] font-semibold leading-snug" style="color: #CBD5E1;">${esc(d.compName)}</span>
+            </div>
+            <div class="text-xs font-semibold mt-0.5" style="color: #34D399;">&checkmark; Dividen Diterima</div>
+          </div>
+        </div>
+        <div class="rounded-2xl p-4 mb-4 border" style="background: rgba(15, 23, 42, 0.85); border-color: #1E293B;">
+          <div class="text-[10px] font-bold uppercase tracking-wider" style="color: #94A3B8;">Total Dividen Diterima</div>
+          <div class="text-3xl font-extrabold tabular mt-1" style="color: #34D399;">${fmtRp(d.amt)}</div>
+          ${d.note ? `<div class="text-[11px] mt-1 leading-snug" style="color: #94A3B8;">${esc(d.note)}</div>` : ''}
+        </div>
+        <div class="grid grid-cols-2 gap-3 text-xs">
+          <div class="rounded-xl p-2.5 border" style="background: #0F172A; border-color: #1E293B;">
+            <div class="text-[10px] font-semibold uppercase" style="color: #64748B;">Tanggal Cair</div>
+            <div class="font-extrabold tabular mt-0.5" style="color: #F8FAFC;">${esc(d.dateDMY)}</div>
+          </div>
+          <div class="rounded-xl p-2.5 border" style="background: #0F172A; border-color: #1E293B;">
+            <div class="text-[10px] font-semibold uppercase" style="color: #64748B;">Cum Date</div>
+            <div class="font-extrabold tabular mt-0.5" style="color: #F8FAFC;">${esc(d.cumDMY)}</div>
+          </div>
+          <div class="rounded-xl p-2.5 border" style="background: #0F172A; border-color: #1E293B;">
+            <div class="text-[10px] font-semibold uppercase" style="color: #64748B;">Jumlah Lot</div>
+            <div class="font-extrabold tabular mt-0.5" style="color: #F5A623;">${esc(d.lotLabel)}</div>
+          </div>
+          <div class="rounded-xl p-2.5 border" style="background: #0F172A; border-color: #1E293B;">
+            <div class="text-[10px] font-semibold uppercase" style="color: #64748B;">Dividen / Lembar</div>
+            <div class="font-extrabold tabular mt-0.5" style="color: #38BDF8;">${esc(d.dpsLabel)}</div>
+          </div>
+        </div>
+      `;
+
+      const m = document.getElementById('shareModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function renderShareDivPngBlob(d) {
+      return new Promise(resolve => {
+        const W = 720, H = 780;
+        const cv = document.createElement('canvas');
+        cv.width = W; cv.height = H;
+        const ctx = cv.getContext('2d');
+
+        const bg = ctx.createLinearGradient(0, 0, W, H);
+        bg.addColorStop(0, '#0F172A');
+        bg.addColorStop(0.55, '#111827');
+        bg.addColorStop(1, '#0B1120');
+        roundRect(ctx, 0, 0, W, H, 40);
+        ctx.fillStyle = bg; ctx.fill();
+        ctx.strokeStyle = '#24324B'; ctx.lineWidth = 4; ctx.stroke();
+
+        ctx.fillStyle = '#94A3B8';
+        ctx.font = '700 20px Inter, system-ui, sans-serif';
+        ctx.fillText('HOKA TRADING PRO', 48, 72);
+        ctx.fillStyle = '#64748B';
+        ctx.textAlign = 'right';
+        ctx.font = '600 20px Inter, system-ui, sans-serif';
+        ctx.fillText(d.dateDMY, W - 48, 72);
+        ctx.textAlign = 'left';
+
+        const [c1, c2] = getLogoColors(d.code);
+        const drawFallbackLogo = () => {
+          const ag = ctx.createLinearGradient(48, 118, 136, 206);
+          ag.addColorStop(0, c1); ag.addColorStop(1, c2);
+          ctx.save();
+          roundRect(ctx, 48, 118, 88, 88, 24);
+          ctx.fillStyle = ag; ctx.fill();
+          ctx.fillStyle = '#FFFFFF';
+          ctx.textAlign = 'center';
+          ctx.font = '800 26px Inter, system-ui, sans-serif';
+          ctx.fillText(d.code.slice(0, 3), 92, 171);
+          ctx.restore();
+        };
+
+        const finishCard = (logoImg) => {
+          if (logoImg) {
+            ctx.save();
+            roundRect(ctx, 48, 118, 88, 88, 24);
+            ctx.clip();
+            ctx.drawImage(logoImg, 48, 118, 88, 88);
+            ctx.restore();
+          } else {
+            drawFallbackLogo();
+          }
+          ctx.textAlign = 'left';
+          ctx.fillStyle = '#F8FAFC';
+          ctx.font = '800 42px Inter, system-ui, sans-serif';
+          ctx.fillText(d.code, 158, 156);
+          const codeW = ctx.measureText(d.code).width;
+          ctx.fillStyle = '#CBD5E1';
+          ctx.font = '600 18px Inter, system-ui, sans-serif';
+          const maxNameW = W - 48 - (158 + codeW + 14);
+          let dispName = d.compName;
+          while (dispName.length > 6 && ctx.measureText(dispName).width > maxNameW) {
+            dispName = dispName.slice(0, -2) + '…';
+          }
+          ctx.fillText(dispName, 158 + codeW + 14, 152);
+          ctx.fillStyle = '#34D399';
+          ctx.font = '700 22px Inter, system-ui, sans-serif';
+          ctx.fillText('✓ Dividen Diterima', 158, 192);
+
+          roundRect(ctx, 48, 248, W - 96, 178, 28);
+          ctx.fillStyle = '#0F172A'; ctx.fill();
+          ctx.strokeStyle = '#1E293B'; ctx.lineWidth = 2; ctx.stroke();
+
+          ctx.fillStyle = '#94A3B8';
+          ctx.font = '700 18px Inter, system-ui, sans-serif';
+          ctx.fillText('TOTAL DIVIDEN DITERIMA', 82, 294);
+          ctx.fillStyle = '#34D399';
+          ctx.font = '800 62px Inter, system-ui, sans-serif';
+          ctx.fillText(fmtRp(d.amt), 82, 366);
+          if (d.note) {
+            ctx.fillStyle = '#94A3B8';
+            ctx.font = '600 18px Inter, system-ui, sans-serif';
+            ctx.fillText(d.note.slice(0, 56), 82, 404);
+          }
+
+          const boxes = [
+            { x: 48, y: 460, label: 'TANGGAL CAIR', val: d.dateDMY, color: '#F8FAFC' },
+            { x: 374, y: 460, label: 'CUM DATE', val: d.cumDMY, color: '#F8FAFC' },
+            { x: 48, y: 588, label: 'JUMLAH LOT', val: d.lotLabel, color: '#F5A623' },
+            { x: 374, y: 588, label: 'DIVIDEN / LEMBAR', val: d.dpsLabel, color: '#38BDF8' }
+          ];
+          boxes.forEach(b => {
+            roundRect(ctx, b.x, b.y, 298, 108, 22);
+            ctx.fillStyle = '#0F172A'; ctx.fill();
+            ctx.strokeStyle = '#1E293B'; ctx.lineWidth = 2; ctx.stroke();
+            ctx.fillStyle = '#64748B';
+            ctx.font = '700 16px Inter, system-ui, sans-serif';
+            ctx.fillText(b.label, b.x + 26, b.y + 40);
+            ctx.fillStyle = b.color;
+            ctx.font = '800 30px Inter, system-ui, sans-serif';
+            ctx.fillText(b.val, b.x + 26, b.y + 82);
+          });
+
+          ctx.fillStyle = '#64748B';
+          ctx.textAlign = 'center';
+          ctx.font = '600 18px Inter, system-ui, sans-serif';
+          ctx.fillText('HOKA TRADING PRO • IDX', W / 2, 742);
+
+          try {
+            cv.toBlob(blob => resolve(blob), 'image/png');
+          } catch (_) {
+            resolve(null);
+          }
+        };
+
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        let settled = false;
+        const done = (okImg) => { if (!settled) { settled = true; finishCard(okImg); } };
+        img.onload = () => done(img);
+        img.onerror = () => done(null);
+        setTimeout(() => done(null), 2000);
+        img.src = `https://assets.stockbit.com/logos/companies/${encodeURIComponent(d.code)}.png`;
       });
     }
 
@@ -4400,8 +4725,21 @@
       }
     });
     document.getElementById('saveSharePngBtn').addEventListener('click', async () => {
+      if (currentShareDiv) {
+        const blob = await renderShareDivPngBlob(currentShareDiv);
+        if (!blob) { toast('Gagal membuat gambar'); return; }
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `dividen-${currentShareDiv.code}-${currentShareDiv.date || 'idx'}.png`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+        toast(`Gambar dividen ${currentShareDiv.code} disimpan`);
+        return;
+      }
       if (!currentShareStock) return;
       const blob = await renderSharePngBlob(currentShareStock);
+      if (!blob) { toast('Gagal membuat gambar'); return; }
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -4411,8 +4749,32 @@
       toast(`Gambar ${currentShareStock.code} disimpan ke galeri/download`);
     });
     document.getElementById('nativeShareBtn').addEventListener('click', async () => {
+      if (currentShareDiv) {
+        const blob = await renderShareDivPngBlob(currentShareDiv);
+        if (!blob) { toast('Gagal membuat gambar'); return; }
+        const file = new File([blob], `dividen-${currentShareDiv.code}.png`, { type: 'image/png' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          try {
+            await navigator.share({
+              files: [file],
+              title: `Dividen ${currentShareDiv.code}`,
+              text: `Dividen ${currentShareDiv.code} (${currentShareDiv.dateDMY}): ${fmtRp(currentShareDiv.amt)}`
+            });
+            return;
+          } catch (err) {}
+        }
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `dividen-${currentShareDiv.code}.png`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+        toast('Gambar dividen diunduh (siap dibagikan dari galeri)');
+        return;
+      }
       if (!currentShareStock) return;
       const blob = await renderSharePngBlob(currentShareStock);
+      if (!blob) { toast('Gagal membuat gambar'); return; }
       const file = new File([blob], `saham-${currentShareStock.code}.png`, { type: 'image/png' });
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
         try {
