@@ -245,7 +245,7 @@
       border-radius: 999px;
       background: #F59E0B;
     }
-    @media (min-width: 1024px) {
+    @media (min-width: 768px) {
       body { padding-bottom: 40px; }
       nav.bottom-nav { display: none !important; }
       .desk-sidebar {
@@ -355,7 +355,7 @@
   </style>
 </head>
 <body class="antialiased">
-  <!-- Desktop Left Sidebar Rail (hanya muncul di komputer >= 1024px) -->
+  <!-- Desktop Left Sidebar Rail (hanya muncul di komputer >= 768px) -->
   <aside id="desktopSidebar" class="desk-sidebar" aria-label="Navigasi Desktop">
     <button type="button" data-nav="dashboard" class="desk-nav-btn" aria-label="Dashboard">
       <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -408,7 +408,7 @@
     </div>
   </aside>
 
-  <div class="max-w-lg mx-auto px-3 pt-3 lg:max-w-[1380px] lg:pl-[98px] lg:pr-4 lg:pt-5">
+  <div class="max-w-lg mx-auto px-3 pt-3 md:max-w-[1380px] md:pl-[98px] md:pr-4 md:pt-5">
     <!-- Main View Container -->
     <div id="app"></div>
   </div>
@@ -645,6 +645,10 @@
       ASII: [
         { y: 2026, m: 5, dps: 292, payDate: '2026-05-25' },
         { y: 2026, m: 10, dps: 98, payDate: '2026-10-30' }
+      ],
+      BFIN: [
+        { y: 2026, m: 6, dps: 35, cumDate: '2026-06-02', exDate: '2026-06-03', payDate: '2026-06-18' },
+        { y: 2026, m: 12, dps: 35, cumDate: '2026-11-30', exDate: '2026-12-01', payDate: '2026-12-17' }
       ]
     };
 
@@ -1385,7 +1389,32 @@
       `;
     }
 
-    const DIV_COLORS = ['#F59E0B', '#38BDF8', '#10B981', '#A78BFA', '#FB7185', '#FACC15', '#2DD4BF', '#6366F1'];
+    const DIV_COLORS = [
+      '#F59E0B', // 0  Amber
+      '#0EA5E9', // 1  Sky Blue
+      '#10B981', // 2  Emerald
+      '#8B5CF6', // 3  Violet
+      '#F43F5E', // 4  Rose Red
+      '#EAB308', // 5  Golden Yellow
+      '#14B8A6', // 6  Teal
+      '#6366F1', // 7  Indigo
+      '#EC4899', // 8  Hot Pink
+      '#84CC16', // 9  Lime Green
+      '#F97316', // 10 Bright Orange
+      '#2563EB', // 11 Royal Blue
+      '#06B6D4', // 12 Cyan
+      '#A855F7', // 13 Purple
+      '#EF4444', // 14 Crimson
+      '#22C55E', // 15 Vivid Green
+      '#D946EF', // 16 Fuchsia
+      '#FB923C', // 17 Coral
+      '#3B82F6', // 18 Cobalt
+      '#15803D', // 19 Forest Green
+      '#BE123C', // 20 Ruby
+      '#CA8A04', // 21 Ochre
+      '#0F766E', // 22 Deep Teal
+      '#4338CA'  // 23 Deep Indigo
+    ];
 
     function fmtRpCompact(n) {
       const abs = Math.abs(n);
@@ -1448,7 +1477,7 @@
       );
 
       return `
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 lg:gap-3.5 mb-3">
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-2.5 md:gap-3.5 mb-3">
           <div class="card rounded-2xl p-3.5 min-w-0">
             <div class="text-[10px] font-bold uppercase tracking-wider muted">Dividen Diterima</div>
             <div class="text-[17px] sm:text-xl font-extrabold tabular mt-1.5 up whitespace-nowrap overflow-hidden text-ellipsis">${fmtRp(c.totalDv)}</div>
@@ -1619,15 +1648,15 @@
         <div class="grid grid-cols-2 gap-2.5 mb-3">
           <div class="card rounded-2xl p-3.5 min-w-0">
             <div class="text-[10px] font-bold uppercase tracking-wider muted">Nilai Portofolio</div>
-            <div class="text-[17px] sm:text-xl font-extrabold tabular mt-1.5 whitespace-nowrap overflow-hidden text-ellipsis">${fmtNum(c.mv)}</div>
-            <div class="text-[10.5px] muted tabular mt-1 truncate">IDR &bull; Modal ${fmtNum(c.inv)}</div>
+            <div class="text-[17px] sm:text-xl md:text-3xl font-extrabold tabular mt-1.5 whitespace-nowrap overflow-hidden text-ellipsis">${fmtNum(c.mv)}</div>
+            <div class="text-[10.5px] md:text-[13px] muted tabular mt-1 truncate">IDR &bull; Modal ${fmtNum(c.inv)}</div>
           </div>
 
           <div class="rounded-2xl p-3.5 min-w-0 border" style="background: linear-gradient(145deg, rgba(245, 166, 35, 0.08), var(--bg-card)); border-color: var(--amber-bd);">
             <div class="text-[10px] font-bold uppercase tracking-wider muted leading-tight">Proyeksi Dividen 12 Bulan</div>
             <button type="button" data-div-jump="diterima" class="chip-amber text-[9.5px] font-bold px-2 py-0.5 rounded-full mt-1">Riwayat</button>
-            <div class="text-[17px] sm:text-xl lg:text-3xl font-extrabold tabular mt-1 whitespace-nowrap overflow-hidden text-ellipsis" style="color: var(--amber);">${fmtNum(c.projDiv12)}</div>
-            <div class="text-[10.5px] muted tabular mt-0.5 truncate">IDR &bull; ${fmtNum(c.projDiv12 / 12)} rata-rata / bulan</div>
+            <div class="text-[17px] sm:text-xl md:text-3xl font-extrabold tabular mt-1 whitespace-nowrap overflow-hidden text-ellipsis" style="color: var(--amber);">${fmtNum(c.projDiv12)}</div>
+            <div class="text-[10.5px] md:text-[13px] muted tabular mt-0.5 truncate">IDR &bull; ${fmtNum(c.projDiv12 / 12)} rata-rata / bulan</div>
           </div>
 
           <div class="card rounded-2xl p-3.5 min-w-0">
@@ -1644,9 +1673,9 @@
         </div>
 
         <!-- Kartu Proyeksi Dividen Bulanan (Gaya Stacked Bar) -->
-        <div class="card rounded-2xl p-4 lg:p-6 mb-3">
-          <div class="flex items-center justify-between gap-2 mb-3 lg:mb-4">
-            <h2 class="text-sm sm:text-base lg:text-xl font-extrabold tracking-tight">${isRecvMode ? 'Dividen Diterima Bulanan' : 'Proyeksi Dividen Bulanan'}</h2>
+        <div class="card rounded-2xl p-4 md:p-6 mb-3">
+          <div class="flex items-center justify-between gap-2 mb-3 md:mb-4">
+            <h2 class="text-sm sm:text-base md:text-xl font-extrabold tracking-tight">${isRecvMode ? 'Dividen Diterima Bulanan' : 'Proyeksi Dividen Bulanan'}</h2>
             <div class="flex items-center gap-1.5 shrink-0">
               <select id="divChartModeSel" class="inp rounded-xl px-2.5 py-1.5 text-xs font-semibold">
                 <option value="proyeksi" ${!isRecvMode ? 'selected' : ''}>Proyeksi</option>
@@ -1666,7 +1695,7 @@
           </div>
 
           <!-- Summary Bar 4 Indikator Sejajar (Mobile) -->
-          <div class="flex lg:hidden items-center justify-between gap-1.5 text-[11px] sm:text-xs font-bold tabular pb-3 mb-2 border-b overflow-x-auto no-scroll" style="border-color: var(--border);">
+          <div class="flex md:hidden items-center justify-between gap-1.5 text-[11px] sm:text-xs font-bold tabular pb-3 mb-2 border-b overflow-x-auto no-scroll" style="border-color: var(--border);">
             <span class="inline-flex items-center gap-1.5 whitespace-nowrap">
               <span class="w-2 h-2 rounded-full shrink-0" style="background: #F59E0B;"></span>
               <span>${fmtRp(chartTotal)}</span>
@@ -1689,7 +1718,7 @@
           </div>
 
           <!-- Summary Strip 4 Kolom Besar (Desktop, sesuai acuan) -->
-          <div class="hidden lg:grid lg:grid-cols-4 gap-3 mb-5">
+          <div class="hidden md:grid md:grid-cols-4 gap-3 mb-5">
             <div class="rounded-xl px-4 py-3 border" style="background: var(--bg-input); border-color: var(--border); border-left: 3px solid #F59E0B;">
               <div class="text-[10px] font-bold uppercase tracking-wider muted">Total 12 Bln</div>
               <div class="text-2xl font-extrabold tabular mt-1 leading-tight whitespace-nowrap" style="color: var(--amber);">${fmtRp(chartTotal)}</div>
@@ -1713,7 +1742,7 @@
           </div>
 
           <!-- Stacked Multi-color Bar Chart (Mobile h-52, Desktop besar h-[420px]) -->
-          <div class="relative h-52 lg:h-[420px]">
+          <div class="relative h-52 md:h-[420px]">
             <canvas id="divBarChart" style="cursor:pointer;"></canvas>
           </div>
 
@@ -1725,15 +1754,15 @@
         </div>
 
         <!-- Grid Proyeksi Bulanan (Mobile: 3x4 | Desktop: 4x3) -->
-        <div class="card rounded-2xl p-3.5 lg:p-6 mb-3">
-          <div class="flex items-start justify-between gap-2 mb-3 lg:mb-4">
+        <div class="card rounded-2xl p-3.5 md:p-6 mb-3">
+          <div class="flex items-start justify-between gap-2 mb-3 md:mb-4">
             <div>
-              <h2 class="text-sm lg:text-lg font-extrabold tracking-tight">Proyeksi bulanan</h2>
-              <p class="text-[10.5px] lg:text-xs muted mt-0.5">${c.divMonths.length ? `${esc(c.divMonths[0].label)} &ndash; ${esc(c.divMonths[c.divMonths.length - 1].label)}` : ''}</p>
+              <h2 class="text-sm md:text-lg font-extrabold tracking-tight">Proyeksi bulanan</h2>
+              <p class="text-[10.5px] md:text-xs muted mt-0.5">${c.divMonths.length ? `${esc(c.divMonths[0].label)} &ndash; ${esc(c.divMonths[c.divMonths.length - 1].label)}` : ''}</p>
             </div>
-            <span class="chip-amber text-[10px] lg:text-[11px] font-bold px-2.5 py-1 rounded-full shrink-0">Estimasi</span>
+            <span class="chip-amber text-[10px] md:text-[11px] font-bold px-2.5 py-1 rounded-full shrink-0">Estimasi</span>
           </div>
-          <div class="grid grid-cols-3 lg:grid-cols-4 gap-2 lg:gap-3">
+          <div class="grid grid-cols-3 md:grid-cols-4 gap-2 md:gap-3">
             ${c.divMonths.map((m, idx) => {
               const FULL_MN = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
               const SHORT_MN = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
@@ -1745,44 +1774,44 @@
               const allDone = hasDiv && m.items.every(i => isReceived(i.code, m.ym));
               if (!hasDiv) {
                 return `
-                  <button type="button" data-desk-month-card="${idx}" data-has-div="0" class="text-left rounded-xl lg:rounded-2xl p-2.5 lg:p-4 min-h-[96px] lg:min-h-[132px] flex flex-col justify-between transition min-w-0"
+                  <button type="button" data-desk-month-card="${idx}" data-has-div="0" class="text-left rounded-xl md:rounded-2xl p-2.5 md:p-4 min-h-[96px] md:min-h-[132px] flex flex-col justify-between transition min-w-0"
                     style="background: var(--bg-input); border: ${isSel ? '2px solid #F59E0B' : '1px dashed var(--border)'}; opacity: 0.72;">
                     <div class="flex items-center justify-between gap-1 w-full min-w-0">
-                      <span class="inline-flex items-center gap-1 text-[10.5px] lg:text-xs font-bold muted truncate">
-                        <span class="w-1.5 h-1.5 lg:w-2 lg:h-2 rounded-full shrink-0" style="background: #64748B;"></span>
-                        <span class="lg:hidden">${esc(mShort)}</span>
-                        <span class="hidden lg:inline">${esc(mName)}</span>
+                      <span class="inline-flex items-center gap-1 text-[10.5px] md:text-xs font-bold muted truncate">
+                        <span class="w-1.5 h-1.5 md:w-2 md:h-2 rounded-full shrink-0" style="background: #64748B;"></span>
+                        <span class="md:hidden">${esc(mShort)}</span>
+                        <span class="hidden md:inline">${esc(mName)}</span>
                       </span>
-                      <span class="text-[9.5px] lg:text-[11px] dim tabular shrink-0">${esc(yr)}</span>
+                      <span class="text-[9.5px] md:text-[11px] dim tabular shrink-0">${esc(yr)}</span>
                     </div>
                     <div>
-                      <div class="text-xs lg:text-sm font-bold dim">&mdash;</div>
-                      <div class="text-[9.5px] lg:text-[11px] dim mt-0.5 truncate">Kosong</div>
+                      <div class="text-xs md:text-sm font-bold dim">&mdash;</div>
+                      <div class="text-[9.5px] md:text-[11px] dim mt-0.5 truncate">Kosong</div>
                     </div>
                   </button>
                 `;
               }
               return `
-                <button type="button" data-desk-month-card="${idx}" data-has-div="1" class="text-left rounded-xl lg:rounded-2xl p-2.5 lg:p-4 min-h-[96px] lg:min-h-[132px] flex flex-col justify-between transition hover:brightness-110 min-w-0"
+                <button type="button" data-desk-month-card="${idx}" data-has-div="1" class="text-left rounded-xl md:rounded-2xl p-2.5 md:p-4 min-h-[96px] md:min-h-[132px] flex flex-col justify-between transition hover:brightness-110 min-w-0"
                   style="background: rgba(16, 185, 129, 0.06); border: ${isSel ? '2px solid #F59E0B' : '1px solid rgba(16, 185, 129, 0.35)'};">
                   <div class="flex items-center justify-between gap-1 w-full min-w-0">
-                    <span class="inline-flex items-center gap-1 text-[10.5px] lg:text-xs font-bold truncate">
-                      <span class="w-1.5 h-1.5 lg:w-2 lg:h-2 rounded-full shrink-0" style="background: #10B981;"></span>
-                      <span class="lg:hidden">${esc(mShort)}</span>
-                      <span class="hidden lg:inline">${esc(mName)}</span>
+                    <span class="inline-flex items-center gap-1 text-[10.5px] md:text-xs font-bold truncate">
+                      <span class="w-1.5 h-1.5 md:w-2 md:h-2 rounded-full shrink-0" style="background: #10B981;"></span>
+                      <span class="md:hidden">${esc(mShort)}</span>
+                      <span class="hidden md:inline">${esc(mName)}</span>
                     </span>
-                    <span class="text-[9.5px] lg:text-[11px] muted tabular shrink-0">${esc(yr)}</span>
+                    <span class="text-[9.5px] md:text-[11px] muted tabular shrink-0">${esc(yr)}</span>
                   </div>
-                  <div class="mt-1.5 lg:mt-2 min-w-0">
-                    <div class="text-[11px] lg:text-lg font-extrabold tabular up leading-tight truncate">${fmtRp(m.sum)}</div>
-                    <div class="text-[9.5px] lg:text-[11px] font-semibold mt-0.5 truncate" style="color: #10B981;">${m.items.length} bayar<span class="hidden lg:inline">an</span></div>
+                  <div class="mt-1.5 md:mt-2 min-w-0">
+                    <div class="text-[11px] md:text-lg font-extrabold tabular up leading-tight truncate">${fmtRp(m.sum)}</div>
+                    <div class="text-[9.5px] md:text-[11px] font-semibold mt-0.5 truncate" style="color: #10B981;">${m.items.length} bayar<span class="hidden md:inline">an</span></div>
                   </div>
-                  <div class="flex items-center justify-between gap-1 mt-2 lg:mt-3 w-full">
-                    <div class="flex items-center gap-0.5 lg:gap-1.5 flex-wrap overflow-hidden">
-                      ${m.items.slice(0, 3).map(i => `<span title="${esc(i.code)}: ${fmtRp(i.a)}" class="inline-block scale-[0.68] -m-1.5 lg:scale-100 lg:m-0">${logoBadge(i.code)}</span>`).join('')}
-                      ${m.items.length > 3 ? `<span class="text-[9px] lg:text-[10px] font-bold muted ml-0.5">+${m.items.length - 3}</span>` : ''}
+                  <div class="flex items-center justify-between gap-1 mt-2 md:mt-3 w-full">
+                    <div class="flex items-center gap-0.5 md:gap-1.5 flex-wrap overflow-hidden">
+                      ${m.items.slice(0, 3).map(i => `<span title="${esc(i.code)}: ${fmtRp(i.a)}" class="inline-block scale-[0.68] -m-1.5 md:scale-100 md:m-0">${logoBadge(i.code)}</span>`).join('')}
+                      ${m.items.length > 3 ? `<span class="text-[9px] md:text-[10px] font-bold muted ml-0.5">+${m.items.length - 3}</span>` : ''}
                     </div>
-                    ${allDone ? `<span class="text-[11px] lg:text-sm font-extrabold shrink-0" style="color: #F59E0B;" title="Semua sudah diterima">&checkmark;</span>` : ''}
+                    ${allDone ? `<span class="text-[11px] md:text-sm font-extrabold shrink-0" style="color: #F59E0B;" title="Semua sudah diterima">&checkmark;</span>` : ''}
                   </div>
                 </button>
               `;
@@ -2313,12 +2342,15 @@
         });
         const yms = Object.keys(byYm).sort();
         rawRows = yms.map((ym, i) => {
-          const cur = byYm[ym].eq;
-          const prev = i > 0 ? byYm[yms[i - 1]].eq : 0;
+          const curPt = byYm[ym];
+          const prevPt = i > 0 ? byYm[yms[i - 1]] : null;
+          const cur = curPt.eq;
+          const curPl = curPt.eq - (curPt.cost || 0);
+          const prevPl = prevPt ? (prevPt.eq - (prevPt.cost || 0)) : 0;
           const mFlow = flowByYm[ym] || 0;
-          // Bulan pertama (prev = 0): P&L = ekuitas akhir bulan - total modal bersih masuk bulan tersebut
-          const diff = (cur - prev) - mFlow;
-          const base = i > 0 ? (prev + Math.max(0, mFlow)) : Math.max(0, mFlow);
+          // P&L bulanan murni dari selisih unrealized P/L portofolio (tanpa mencampur realized trade yang sudah ada di tab TRADE)
+          const diff = curPl - prevPl;
+          const base = prevPt ? (prevPt.eq + Math.max(0, mFlow)) : (curPt.cost || 0);
           const pct = base > 0 ? (diff / base) * 100 : 0;
           const [y, m] = ym.split('-');
           return { dateKey: ym + '-01', label: `${MN[Math.max(0, parseInt(m, 10) - 1)]} ${y}`, eq: cur, diff: Math.round(diff), pct };
@@ -2794,7 +2826,7 @@
               _baseColor: baseCol,
               data: c.divMonths.map(m => c.divs.filter(d => d.code === code && d.date && Number(d.date.slice(5, 7)) === m.m).reduce((s, d) => s + d.amt, 0)),
               backgroundColor: makeBarBg(baseCol),
-              borderRadius: 5,
+              borderRadius: 0,
               borderSkipped: false,
               barPercentage: 0.8,
               categoryPercentage: 0.88,
@@ -2813,7 +2845,7 @@
                 return found ? Math.round(found.a) : 0;
               }),
               backgroundColor: makeBarBg(baseCol),
-              borderRadius: 5,
+              borderRadius: 0,
               borderSkipped: false,
               barPercentage: 0.8,
               categoryPercentage: 0.88,
@@ -2908,7 +2940,7 @@
             plugins: {
               legend: { display: false },
               tooltip: {
-                enabled: () => window.matchMedia && window.matchMedia('(hover: hover) and (min-width: 1024px)').matches,
+                enabled: () => window.matchMedia && window.matchMedia('(hover: hover) and (min-width: 768px)').matches,
                 backgroundColor: 'rgba(15, 23, 42, 0.96)',
                 titleColor: '#F59E0B',
                 bodyColor: '#F8FAFC',
@@ -3442,13 +3474,13 @@
       if (!sm) return '';
       const isRec = (code, ym) => (S.tx || []).some(t => t.type === 'dividen' && t.code === code && (t.date || '').slice(0, 7) === ym);
       return `
-        <div class="mt-3 lg:mt-4 rounded-xl lg:rounded-2xl p-3 lg:p-4 border" style="background: var(--bg-input); border-color: var(--amber-bd);">
+        <div class="mt-3 md:mt-4 rounded-xl md:rounded-2xl p-3 md:p-4 border" style="background: var(--bg-input); border-color: var(--amber-bd);">
           <div class="flex items-center justify-between gap-2 mb-2.5">
-            <div class="text-xs lg:text-sm font-extrabold">${esc(sm.label)} &bull; <span class="up tabular">${sm.sum ? fmtRp(sm.sum) : 'Rp 0'}</span></div>
-            <button type="button" id="closeDeskMonthCardBtn" class="text-[11px] lg:text-xs font-bold px-2.5 py-1 rounded-lg muted card-2">Tutup</button>
+            <div class="text-xs md:text-sm font-extrabold">${esc(sm.label)} &bull; <span class="up tabular">${sm.sum ? fmtRp(sm.sum) : 'Rp 0'}</span></div>
+            <button type="button" id="closeDeskMonthCardBtn" class="text-[11px] md:text-xs font-bold px-2.5 py-1 rounded-lg muted card-2">Tutup</button>
           </div>
           ${sm.items && sm.items.length ? `
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-2">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
               ${sm.items.map(i => {
                 const done = isRec(i.code, sm.ym);
                 return `
