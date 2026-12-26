@@ -717,6 +717,10 @@
       histCode: '',
       perfMonth: 'semua',
       perfCode: 'semua',
+      perfBenchRange: 'ALL',
+      perfShowTwr: true,
+      perfShowPrice: true,
+      perfShowIhsg: true,
       divRecvMonth: 'semua',
       divRecvCode: '',
       divRecvExpanded: null,
@@ -2491,12 +2495,149 @@
       `;
     }
 
+    function buildPerfComparisonSeries(c, rangeKey) {
+      const allPts = buildEquitySeries(c);
+      if (!allPts.length) return { dates: [], twr: [], price: [], ihsg: [], hasIhsg: false, startDate: '', endDate: '', lastTwr: 0, lastPrice: 0, lastIhsg: null };
+
+      // Filter by trading days (skip weekends & IDX holidays when pxHist exists)
+      const tradedDates = new Set();
+      let minHistD = '9999-99-99', maxHistD = '0000-00-00';
+      if (S.pxHist && typeof S.pxHist === 'object') {
+        Object.values(S.pxHist).forEach(mp => {
+          if (!mp || typeof mp !== 'object') return;
+          Object.keys(mp).forEach(d => {
+            if (/^\d{4}-\d{2}-\d{2}$/.test(d) && mp[d] > 0) {
+              tradedDates.add(d);
+              if (d < minHistD) minHistD = d;
+              if (d > maxHistD) maxHistD = d;
+            }
+          });
+        });
+      }
+      const pts = allPts.filter(p => {
+        const dt = new Date(p.date + 'T00:00:00Z');
+        if (isNaN(dt.getTime())) return true;
+        const dow = dt.getUTCDay();
+        if (dow === 0 || dow === 6) return false;
+        if (tradedDates.size > 0 && p.date >= minHistD && p.date <= maxHistD) return tradedDates.has(p.date);
+        return true;
+      });
+      const usePts = pts.length >= 2 ? pts : allPts;
+
+      // Range cutoff
+      const lastD = new Date(usePts[usePts.length - 1].date + 'T00:00:00Z');
+      let cutoff = '0000-01-01';
+      if (rangeKey === '1B') cutoff = new Date(lastD.getTime() - 30 * 86400000).toISOString().slice(0, 10);
+      else if (rangeKey === '3B') cutoff = new Date(lastD.getTime() - 91 * 86400000).toISOString().slice(0, 10);
+      else if (rangeKey === '6B') cutoff = new Date(lastD.getTime() - 182 * 86400000).toISOString().slice(0, 10);
+      else if (rangeKey === 'YTD') cutoff = usePts[usePts.length - 1].date.slice(0, 4) + '-01-01';
+      else if (rangeKey === '1T') cutoff = new Date(lastD.getTime() - 365 * 86400000).toISOString().slice(0, 10);
+
+      let slice = usePts.filter(p => p.date >= cutoff);
+      if (slice.length < 2) slice = usePts.slice(-Math.min(usePts.length, 2));
+
+      // Dividend payout per day
+      const divByDate = {};
+      (S.tx || []).forEach(t => {
+        if (t && t.type === 'dividen' && t.date && t.amt > 0) {
+          divByDate[t.date] = (divByDate[t.date] || 0) + Number(t.amt);
+        }
+      });
+
+      const ihsgMap = (S.pxHist && S.pxHist.IHSG && typeof S.pxHist.IHSG === 'object') ? S.pxHist.IHSG : null;
+      const getIhsg = (ds) => {
+        if (!ihsgMap) return null;
+        if (ihsgMap[ds] > 0) return ihsgMap[ds];
+        const prev = Object.keys(ihsgMap).filter(k => k <= ds).sort();
+        return prev.length ? ihsgMap[prev[prev.length - 1]] : null;
+      };
+
+      const dates = [];
+      const twr = [];
+      const price = [];
+      const ihsg = [];
+
+      let twrIdx = 1.0;
+      let priceIdx = 1.0;
+      const baseIhsg = slice.length ? getIhsg(slice[0].date) : null;
+      let hasIhsg = false;
+
+      for (let i = 0; i < slice.length; i++) {
+        const p = slice[i];
+        if (i > 0) {
+          const prev = slice[i - 1];
+          const flow = p.flow || 0;
+          const divAmt = divByDate[p.date] || 0;
+          const denom = prev.eq + Math.max(0, flow);
+          if (denom > 0) {
+            const bothValid = (p.fromHist && prev.fromHist) || (p.isLive && prev.isLive && !p.fromHist && !prev.fromHist);
+            if (bothValid || i === slice.length - 1) {
+              const rPrice = ((p.eq - prev.eq) - flow) / denom;
+              const rTotal = (((p.eq - prev.eq) - flow) + divAmt) / denom;
+              if (Number.isFinite(rPrice) && Math.abs(rPrice) < 0.5) priceIdx *= (1 + rPrice);
+              if (Number.isFinite(rTotal) && Math.abs(rTotal) < 0.5) twrIdx *= (1 + rTotal);
+            }
+          }
+        }
+        dates.push(p.date);
+        twr.push(Number(((twrIdx - 1) * 100).toFixed(2)));
+        price.push(Number(((priceIdx - 1) * 100).toFixed(2)));
+        const iv = baseIhsg > 0 ? getIhsg(p.date) : null;
+        if (iv > 0 && baseIhsg > 0) {
+          hasIhsg = true;
+          ihsg.push(Number((((iv / baseIhsg) - 1) * 100).toFixed(2)));
+        } else {
+          ihsg.push(null);
+        }
+      }
+
+      const lastTwr = twr.length ? twr[twr.length - 1] : 0;
+      const lastPrice = price.length ? price[price.length - 1] : 0;
+      const validIhsg = ihsg.filter(v => v !== null);
+      const lastIhsg = validIhsg.length ? validIhsg[validIhsg.length - 1] : null;
+      return {
+        dates,
+        twr,
+        price,
+        ihsg,
+        hasIhsg,
+        startDate: dates[0] || '',
+        endDate: dates[dates.length - 1] || '',
+        lastTwr,
+        lastPrice,
+        lastIhsg
+      };
+    }
+
     function renderPerforma(c) {
       const MN = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
       const fmtYm = ym => {
         const [y, m] = ym.split('-');
         return `${MN[Math.max(0, parseInt(m, 10) - 1)] || m} ${y}`;
       };
+      const fmtDateFull = ds => {
+        const p = String(ds || '').split('-');
+        if (p.length !== 3) return ds || '';
+        return `${parseInt(p[2], 10)} ${MN[Math.max(0, parseInt(p[1], 10) - 1)]} ${p[0]}`;
+      };
+      const fmtSignedPct = v => {
+        if (v === null || v === undefined || !Number.isFinite(v)) return '—';
+        const s = v > 0 ? '+' : '';
+        return `${s}${v.toFixed(2).replace('.', ',')}%`;
+      };
+
+      const cmp = buildPerfComparisonSeries(c, ui.perfBenchRange || 'ALL');
+      window._lastPerfCmp = cmp;
+      const rangeLabels = [
+        { k: '1B', lbl: '1B' },
+        { k: '3B', lbl: '3B' },
+        { k: '6B', lbl: '6B' },
+        { k: 'YTD', lbl: 'YTD' },
+        { k: '1T', lbl: '1T' },
+        { k: 'ALL', lbl: 'All' }
+      ];
+      const activeRangeLbl = (rangeLabels.find(r => r.k === (ui.perfBenchRange || 'ALL')) || { lbl: 'All' }).lbl;
+      const diffPp = cmp.lastIhsg !== null ? (cmp.lastPrice - cmp.lastIhsg) : null;
 
       const months = [...new Set(c.sold.map(s => (s.date || '').slice(0, 7)).filter(Boolean))].sort().reverse();
       const codes = [...new Set(c.sold.map(s => s.code).filter(Boolean))].sort();
@@ -2517,6 +2658,82 @@
       const ks = Object.keys(m).sort().slice(-12);
 
       return `
+        <!-- Kartu Gabungan Kinerja Portofolio & Pertumbuhan Nilai Unit (TWR Total vs Harga Saja vs IHSG) -->
+        <div class="card rounded-2xl p-4 md:p-5 mb-3">
+          <div class="flex items-start justify-between gap-2 mb-3">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 flex-wrap">
+                <h2 class="text-sm md:text-base font-extrabold tracking-tight uppercase">Kinerja Portofolio</h2>
+                <span class="text-[11px] font-extrabold px-2 py-0.5 rounded-full tabular ${cmp.lastTwr >= 0 ? 'up-pill' : 'dn-pill'}">${esc(activeRangeLbl)} ${fmtSignedPct(cmp.lastTwr)}</span>
+              </div>
+              <p class="text-[11px] muted mt-0.5 tabular">Pertumbuhan Nilai Unit${cmp.startDate && cmp.endDate ? ` &bull; ${esc(fmtDateFull(cmp.startDate))} &ndash; ${esc(fmtDateFull(cmp.endDate))}` : ''} &bull; IDR</p>
+            </div>
+            <button type="button" id="perfFetchHistBtn" class="chip-amber text-[11px] font-bold px-2.5 py-1.5 rounded-xl inline-flex items-center gap-1 whitespace-nowrap shrink-0">
+              <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+              <span>Ambil Data</span>
+            </button>
+          </div>
+
+          <!-- Toggle seri garis -->
+          <div class="flex flex-wrap items-center gap-1.5 mb-2.5">
+            <button type="button" data-perf-toggle="twr" class="text-[11px] font-bold px-2.5 py-1 rounded-full inline-flex items-center gap-1.5 border transition"
+              style="${ui.perfShowTwr !== false ? 'border-color: #10B981; background: rgba(16,185,129,0.12); color: var(--text);' : 'border-color: var(--border); color: var(--text-muted); opacity: 0.6;'}">
+              <span class="w-2.5 h-1 rounded-full" style="background: #10B981;"></span>TWR Total
+            </button>
+            <button type="button" data-perf-toggle="price" class="text-[11px] font-bold px-2.5 py-1 rounded-full inline-flex items-center gap-1.5 border transition"
+              style="${ui.perfShowPrice !== false ? 'border-color: #0EA5E9; background: rgba(14,165,233,0.12); color: var(--text);' : 'border-color: var(--border); color: var(--text-muted); opacity: 0.6;'}">
+              <span class="w-2.5 h-1 rounded-full" style="background: #0EA5E9;"></span>Harga Saja
+            </button>
+            <button type="button" data-perf-toggle="ihsg" class="text-[11px] font-bold px-2.5 py-1 rounded-full inline-flex items-center gap-1.5 border transition"
+              style="${ui.perfShowIhsg !== false ? 'border-color: #F59E0B; background: rgba(245,158,11,0.12); color: var(--text);' : 'border-color: var(--border); color: var(--text-muted); opacity: 0.6;'}">
+              <span class="w-2.5 h-1 rounded-full" style="background: #F59E0B;"></span>IHSG
+            </button>
+          </div>
+
+          <!-- Bar Rentang Waktu + Badge IHSG -->
+          <div class="rounded-xl p-1 mb-3 flex items-center justify-between gap-1 flex-wrap" style="background: var(--bg-input); border: 1px solid var(--border);">
+            <div class="flex items-center gap-0.5 flex-wrap">
+              ${rangeLabels.map(r => `
+                <button type="button" data-perf-brange="${r.k}" class="text-[11px] font-extrabold px-2.5 py-1 rounded-lg transition ${((ui.perfBenchRange || 'ALL') === r.k) ? 'btn-amber' : 'muted'}">${r.lbl}</button>
+              `).join('')}
+            </div>
+            <div class="text-[11px] font-bold px-2 py-1 tabular whitespace-nowrap">
+              <span class="muted">IHSG</span>
+              <span class="ml-1 ${cmp.lastIhsg === null ? 'muted' : (cmp.lastIhsg >= 0 ? 'up' : 'dn')}">${fmtSignedPct(cmp.lastIhsg)}</span>
+            </div>
+          </div>
+
+          <!-- Multi-Line Comparison Chart -->
+          <div class="relative h-56 md:h-72">
+            ${cmp.dates.length >= 2
+              ? '<canvas id="perfTwrChart"></canvas>'
+              : '<div class="h-full flex items-center justify-center text-xs muted text-center px-4">Belum cukup data riwayat harga. Tekan <b>Ambil Data</b> untuk memuat grafik TWR Total, Harga Saja &amp; IHSG.</div>'
+            }
+          </div>
+
+          <!-- Ringkasan 3 Kolom (seperti gambar referensi) -->
+          <div class="grid grid-cols-3 gap-2 pt-3 mt-3 border-t text-center md:text-left" style="border-color: var(--border);">
+            <div>
+              <div class="text-[10.5px] font-semibold muted">Harga Saja</div>
+              <div class="text-sm md:text-base font-extrabold tabular mt-0.5 ${cmp.lastPrice >= 0 ? 'up' : 'dn'}">${fmtSignedPct(cmp.lastPrice)}</div>
+            </div>
+            <div>
+              <div class="text-[10.5px] font-semibold muted">IHSG</div>
+              <div class="text-sm md:text-base font-extrabold tabular mt-0.5 ${cmp.lastIhsg === null ? 'muted' : (cmp.lastIhsg >= 0 ? 'up' : 'dn')}">${fmtSignedPct(cmp.lastIhsg)}</div>
+            </div>
+            <div class="md:text-right">
+              <div class="text-[10.5px] font-semibold muted">Selisih</div>
+              <div class="text-sm md:text-base font-extrabold tabular mt-0.5 ${diffPp === null ? 'muted' : (diffPp >= 0 ? 'up' : 'dn')}">${diffPp === null ? '—' : `${diffPp > 0 ? '+' : ''}${diffPp.toFixed(2).replace('.', ',')} pp`}</div>
+            </div>
+          </div>
+          <p class="text-[10px] muted mt-2.5">
+            ${cmp.hasIhsg
+              ? `Hari bursa bersama &bull; ${esc(fmtDateFull(cmp.startDate))} &ndash; ${esc(fmtDateFull(cmp.endDate))}.`
+              : 'Data <b>IHSG</b> belum tersedia — pastikan <code>api/history.js</code> terbaru sudah diunggah ke GitHub, lalu tekan <b>Ambil Data</b>.'
+            }
+          </p>
+        </div>
+
         <div class="flex items-center justify-between gap-2 mb-2.5 px-0.5">
           <div class="text-xs font-bold muted">Filter Performa Jual</div>
           ${(ui.perfMonth !== 'semua' || ui.perfCode !== 'semua')
@@ -3073,6 +3290,132 @@
                     if (v >= 1000) return Math.round(v / 1000) + ' Rb';
                     return String(Math.round(v));
                   }
+                }
+              }
+            }
+          }
+        });
+      }
+
+      const perfTwrEl = document.getElementById('perfTwrChart');
+      if (perfTwrEl && window._lastPerfCmp && window._lastPerfCmp.dates.length >= 2) {
+        if (charts.perfTwr) { try { charts.perfTwr.destroy(); } catch (_) {} }
+        const cmp = window._lastPerfCmp;
+        const MN_T = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+        const fmtLblShort = ds => {
+          const p = String(ds || '').split('-');
+          if (p.length !== 3) return ds;
+          return `${parseInt(p[2], 10)} ${MN_T[Math.max(0, parseInt(p[1], 10) - 1)]} ${p[0].slice(2)}`;
+        };
+        const pCtx = perfTwrEl.getContext('2d');
+        const twrGrad = pCtx.createLinearGradient(0, 0, 0, perfTwrEl.parentElement.clientHeight || 240);
+        twrGrad.addColorStop(0, 'rgba(16, 185, 129, 0.22)');
+        twrGrad.addColorStop(1, 'rgba(16, 185, 129, 0.00)');
+
+        const datasets = [];
+        if (ui.perfShowTwr !== false) {
+          datasets.push({
+            label: 'TWR Total',
+            data: cmp.twr,
+            borderColor: '#10B981',
+            backgroundColor: twrGrad,
+            borderWidth: 2.5,
+            fill: true,
+            tension: 0.2,
+            pointRadius: 0,
+            pointHoverRadius: 5,
+            pointHoverBackgroundColor: '#10B981',
+            pointHoverBorderColor: '#FFFFFF',
+            pointHoverBorderWidth: 2
+          });
+        }
+        if (ui.perfShowPrice !== false) {
+          datasets.push({
+            label: 'Harga Saja',
+            data: cmp.price,
+            borderColor: '#0EA5E9',
+            backgroundColor: 'transparent',
+            borderWidth: 2.2,
+            fill: false,
+            tension: 0.2,
+            pointRadius: 0,
+            pointHoverRadius: 5,
+            pointHoverBackgroundColor: '#0EA5E9',
+            pointHoverBorderColor: '#FFFFFF',
+            pointHoverBorderWidth: 2
+          });
+        }
+        if (ui.perfShowIhsg !== false && cmp.hasIhsg) {
+          datasets.push({
+            label: 'IHSG',
+            data: cmp.ihsg,
+            borderColor: '#F59E0B',
+            backgroundColor: 'transparent',
+            borderWidth: 2.2,
+            borderDash: [5, 4],
+            fill: false,
+            tension: 0.15,
+            spanGaps: true,
+            pointRadius: 0,
+            pointHoverRadius: 5,
+            pointHoverBackgroundColor: '#F59E0B',
+            pointHoverBorderColor: '#FFFFFF',
+            pointHoverBorderWidth: 2
+          });
+        }
+
+        const isLight = ui.theme === 'light';
+        charts.perfTwr = new Chart(pCtx, {
+          type: 'line',
+          data: { labels: cmp.dates.map(fmtLblShort), datasets },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                enabled: true,
+                backgroundColor: isLight ? '#0F172A' : '#1E293B',
+                titleColor: '#F8FAFC',
+                bodyColor: '#E2E8F0',
+                borderColor: 'rgba(148,163,184,0.28)',
+                borderWidth: 1,
+                padding: 10,
+                cornerRadius: 12,
+                usePointStyle: true,
+                boxPadding: 5,
+                callbacks: {
+                  title: items => items.length ? fmtLblShort(cmp.dates[items[0].dataIndex]) : '',
+                  label: ctx => {
+                    const v = ctx.parsed.y;
+                    if (v === null || v === undefined || !Number.isFinite(v)) return `${ctx.dataset.label}: —`;
+                    return `${ctx.dataset.label}: ${v > 0 ? '+' : ''}${v.toFixed(2).replace('.', ',')}%`;
+                  }
+                }
+              }
+            },
+            scales: {
+              x: {
+                grid: { display: false },
+                ticks: {
+                  color: isLight ? '#64748B' : '#94A3B8',
+                  font: { size: 10, weight: '600' },
+                  maxTicksLimit: 5,
+                  maxRotation: 0
+                }
+              },
+              y: {
+                grid: {
+                  color: ctx => ctx.tick && ctx.tick.value === 0
+                    ? (isLight ? 'rgba(100,116,139,0.55)' : 'rgba(148,163,184,0.45)')
+                    : (isLight ? 'rgba(148,163,184,0.2)' : 'rgba(148,163,184,0.12)'),
+                  lineWidth: ctx => ctx.tick && ctx.tick.value === 0 ? 1.5 : 1
+                },
+                ticks: {
+                  color: isLight ? '#64748B' : '#94A3B8',
+                  font: { size: 10, weight: '600' },
+                  callback: v => `${v > 0 ? '+' : ''}${v}%`
                 }
               }
             }
@@ -3712,6 +4055,20 @@
         });
       }
 
+      document.querySelectorAll('[data-perf-brange]').forEach(btn => {
+        btn.addEventListener('click', () => { ui.perfBenchRange = btn.dataset.perfBrange; render(); });
+      });
+      document.querySelectorAll('[data-perf-toggle]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const k = btn.dataset.perfToggle;
+          if (k === 'twr') ui.perfShowTwr = ui.perfShowTwr === false;
+          else if (k === 'price') ui.perfShowPrice = ui.perfShowPrice === false;
+          else if (k === 'ihsg') ui.perfShowIhsg = ui.perfShowIhsg === false;
+          render();
+        });
+      });
+      const pfBtn = document.getElementById('perfFetchHistBtn');
+      if (pfBtn) pfBtn.addEventListener('click', () => fetchHistoryPrices(true));
       const rpBtn = document.getElementById('resetPerfFilterBtn');
       if (rpBtn) rpBtn.addEventListener('click', () => { ui.perfMonth = 'semua'; ui.perfCode = 'semua'; render(); });
 
@@ -4119,15 +4476,16 @@
         if (showToastMsg) toast('Belum ada saham di riwayat');
         return;
       }
+      const reqSymbols = [...codes, 'IHSG'];
       histBusy = true;
       const btn = document.getElementById('fetchHistBtn');
+      const pBtn = document.getElementById('perfFetchHistBtn');
       const oldHtml = btn ? btn.innerHTML : '';
-      if (btn) {
-        btn.disabled = true;
-        btn.innerHTML = '<span>Memuat...</span>';
-      }
+      const oldPHtml = pBtn ? pBtn.innerHTML : '';
+      if (btn) { btn.disabled = true; btn.innerHTML = '<span>Memuat...</span>'; }
+      if (pBtn) { pBtn.disabled = true; pBtn.innerHTML = '<span>Memuat...</span>'; }
       try {
-        const res = await fetch(`/api/history?symbols=${encodeURIComponent(codes.join(','))}&range=6mo`, { cache: 'no-store' });
+        const res = await fetch(`/api/history?symbols=${encodeURIComponent(reqSymbols.join(','))}&range=2y`, { cache: 'no-store' });
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const data = await res.json();
         const hist = data && data.history ? data.history : {};
@@ -4147,6 +4505,8 @@
         histBusy = false;
         const b2 = document.getElementById('fetchHistBtn');
         if (b2) { b2.disabled = false; b2.innerHTML = oldHtml || 'Ambil Riwayat'; }
+        const p2 = document.getElementById('perfFetchHistBtn');
+        if (p2) { p2.disabled = false; p2.innerHTML = oldPHtml || 'Ambil Data'; }
       }
     }
 
