@@ -7,12 +7,12 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: 'Parameter symbols wajib diisi' });
   }
 
-  const allowedRanges = new Set(['1mo', '3mo', '6mo', '1y', '2y']);
-  const reqRange = String(req.query.range || '6mo').trim();
-  const range = allowedRanges.has(reqRange) ? reqRange : '6mo';
+  const allowedRanges = new Set(['1mo', '3mo', '6mo', '1y', '2y', '5y']);
+  const reqRange = String(req.query.range || '1y').trim();
+  const range = allowedRanges.has(reqRange) ? reqRange : '1y';
 
-  const codes = [...new Set(
-    raw.split(',').map(s => s.trim().toUpperCase().replace(/[^A-Z0-9]/g, '')).filter(Boolean)
+  const tokens = [...new Set(
+    raw.split(',').map(s => s.trim().toUpperCase()).filter(Boolean)
   )].slice(0, 40);
 
   const history = {};
@@ -21,10 +21,16 @@ export default async function handler(req, res) {
     'Accept': 'application/json'
   };
 
-  await Promise.all(codes.map(async (code) => {
+  await Promise.all(tokens.map(async (tok) => {
+    const isIhsg = tok === 'IHSG' || tok === 'JKSE' || tok === '^JKSE';
+    const clean = tok.replace(/[^A-Z0-9]/g, '');
+    if (!isIhsg && !clean) return;
+    const outKey = isIhsg ? 'IHSG' : clean;
+    const yahooSym = isIhsg ? '^JKSE' : `${clean}.JK`;
+
     for (const host of ['query1.finance.yahoo.com', 'query2.finance.yahoo.com']) {
       try {
-        const url = `https://${host}/v8/finance/chart/${encodeURIComponent(code)}.JK?range=${range}&interval=1d`;
+        const url = `https://${host}/v8/finance/chart/${encodeURIComponent(yahooSym)}?range=${range}&interval=1d`;
         const r = await fetch(url, { headers });
         if (!r.ok) continue;
         const data = await r.json();
@@ -39,10 +45,10 @@ export default async function handler(req, res) {
           const cl = closeArr[i];
           if (typeof ts !== 'number' || typeof cl !== 'number' || !(cl > 0)) continue;
           const dStr = new Date(ts * 1000).toISOString().slice(0, 10);
-          map[dStr] = Math.round(cl);
+          map[dStr] = isIhsg ? Math.round(cl * 100) / 100 : Math.round(cl);
         }
         if (Object.keys(map).length > 0) {
-          history[code] = map;
+          history[outKey] = map;
           break;
         }
       } catch (_) {}
