@@ -2662,7 +2662,7 @@
         { k: 'ALL', lbl: 'All' }
       ];
       const activeRangeLbl = (rangeLabels.find(r => r.k === (ui.perfBenchRange || 'ALL')) || { lbl: 'All' }).lbl;
-      const diffPp = cmp.lastIhsg !== null ? (cmp.lastPrice - cmp.lastIhsg) : null;
+      const diffPp = cmp.lastIhsg !== null ? (cmp.lastTwr - cmp.lastIhsg) : null;
 
       const months = [...new Set(c.sold.map(s => (s.date || '').slice(0, 7)).filter(Boolean))].sort().reverse();
       const codes = [...new Set(c.sold.map(s => s.code).filter(Boolean))].sort();
@@ -2740,8 +2740,8 @@
           <!-- Ringkasan 3 Kolom (seperti gambar referensi) -->
           <div class="grid grid-cols-3 gap-2 pt-3 mt-3 border-t text-center md:text-left" style="border-color: var(--border);">
             <div>
-              <div class="text-[10.5px] font-semibold muted">Harga Saja</div>
-              <div class="text-sm md:text-base font-extrabold tabular mt-0.5 ${cmp.lastPrice >= 0 ? 'up' : 'dn'}">${fmtSignedPct(cmp.lastPrice)}</div>
+              <div class="text-[10.5px] font-semibold muted">TWR Total</div>
+              <div class="text-sm md:text-base font-extrabold tabular mt-0.5 ${cmp.lastTwr >= 0 ? 'up' : 'dn'}">${fmtSignedPct(cmp.lastTwr)}</div>
             </div>
             <div>
               <div class="text-[10.5px] font-semibold muted">IHSG</div>
