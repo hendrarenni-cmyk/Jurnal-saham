@@ -2514,15 +2514,40 @@
           });
         });
       }
-      const pts = allPts.filter(p => {
-        const dt = new Date(p.date + 'T00:00:00Z');
+      // Akumulasikan flow & dividen di hari libur/akhir pekan ke hari bursa aktif berikutnya agar tidak pernah hilang
+      const divByDateRaw = {};
+      (S.tx || []).forEach(t => {
+        if (t && t.type === 'dividen' && t.date && t.amt > 0) {
+          divByDateRaw[t.date] = (divByDateRaw[t.date] || 0) + Number(t.amt);
+        }
+      });
+      const isTradeDay = (ds) => {
+        const dt = new Date(ds + 'T00:00:00Z');
         if (isNaN(dt.getTime())) return true;
         const dow = dt.getUTCDay();
         if (dow === 0 || dow === 6) return false;
-        if (tradedDates.size > 0 && p.date >= minHistD && p.date <= maxHistD) return tradedDates.has(p.date);
+        if (tradedDates.size > 0 && ds >= minHistD && ds <= maxHistD) return tradedDates.has(ds);
         return true;
-      });
-      const usePts = pts.length >= 2 ? pts : allPts;
+      };
+      const pts = [];
+      let pendFlow = 0;
+      let pendDiv = 0;
+      for (const p of allPts) {
+        pendFlow += (p.flow || 0);
+        pendDiv += (divByDateRaw[p.date] || 0);
+        if (isTradeDay(p.date)) {
+          pts.push({ ...p, flow: pendFlow, divAmt: pendDiv });
+          pendFlow = 0;
+          pendDiv = 0;
+        }
+      }
+      if (pendFlow !== 0 || pendDiv !== 0) {
+        if (pts.length) {
+          pts[pts.length - 1].flow += pendFlow;
+          pts[pts.length - 1].divAmt += pendDiv;
+        }
+      }
+      const usePts = pts.length >= 2 ? pts : allPts.map(p => ({ ...p, divAmt: divByDateRaw[p.date] || 0 }));
 
       // Range cutoff
       const lastD = new Date(usePts[usePts.length - 1].date + 'T00:00:00Z');
@@ -2567,7 +2592,7 @@
         if (i > 0) {
           const prev = slice[i - 1];
           const flow = p.flow || 0;
-          const divAmt = divByDate[p.date] || 0;
+          const divAmt = p.divAmt || 0;
           const denom = prev.eq + Math.max(0, flow);
           if (denom > 0) {
             const bothValid = (p.fromHist && prev.fromHist) || (p.isLive && prev.isLive && !p.fromHist && !prev.fromHist);
@@ -2666,7 +2691,8 @@
                 <h2 class="text-sm md:text-base font-extrabold tracking-tight uppercase">Kinerja Portofolio</h2>
                 <span class="text-[11px] font-extrabold px-2 py-0.5 rounded-full tabular ${cmp.lastTwr >= 0 ? 'up-pill' : 'dn-pill'}">${esc(activeRangeLbl)} ${fmtSignedPct(cmp.lastTwr)}</span>
               </div>
-              <p class="text-[11px] muted mt-0.5 tabular">Pertumbuhan Nilai Unit${cmp.startDate && cmp.endDate ? ` &bull; ${esc(fmtDateFull(cmp.startDate))} &ndash; ${esc(fmtDateFull(cmp.endDate))}` : ''} &bull; IDR</p>
+              <p class="text-[11px] muted mt-0.5 font-semibold whitespace-nowrap">Pertumbuhan Nilai Unit</p>
+              ${cmp.startDate && cmp.endDate ? `<p class="text-[10.5px] muted tabular whitespace-nowrap">${esc(fmtDateFull(cmp.startDate))} &ndash; ${esc(fmtDateFull(cmp.endDate))} &bull; IDR</p>` : ''}
             </div>
             <button type="button" id="perfFetchHistBtn" class="chip-amber text-[11px] font-bold px-2.5 py-1.5 rounded-xl inline-flex items-center gap-1 whitespace-nowrap shrink-0">
               <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
