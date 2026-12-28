@@ -1393,6 +1393,33 @@
       `;
     }
 
+    const ALLOC_COLORS = [
+      '#F59E0B', // 0  Amber Orange (BMRI style)
+      '#3B82F6', // 1  Royal Blue
+      '#10B981', // 2  Emerald Green
+      '#A855F7', // 3  Purple
+      '#EF4444', // 4  Coral Red
+      '#14B8A6', // 5  Teal
+      '#EAB308', // 6  Golden Amber
+      '#EC4899', // 7  Pink
+      '#6366F1', // 8  Indigo
+      '#84CC16', // 9  Lime Green
+      '#F97316', // 10 Bright Orange
+      '#0EA5E9', // 11 Sky Blue
+      '#22C55E', // 12 Vivid Green
+      '#D946EF', // 13 Fuchsia
+      '#F43F5E', // 14 Rose
+      '#06B6D4', // 15 Cyan
+      '#FB923C', // 16 Soft Orange
+      '#2563EB', // 17 Deep Blue
+      '#8B5CF6', // 18 Violet
+      '#4ADE80', // 19 Mint Green
+      '#FB7185', // 20 Salmon
+      '#38BDF8', // 21 Light Blue
+      '#C084FC', // 22 Lavender
+      '#A3E635'  // 23 Yellow Lime
+    ];
+
     const DIV_COLORS = [
       '#F59E0B', // 0  Amber
       '#0EA5E9', // 1  Sky Blue
@@ -1943,6 +1970,9 @@
 
     function renderRingkasan(c) {
       const sorted = [...c.hold].sort((a, b) => b.plp - a.plp);
+      const sortedByMv = [...c.hold].sort((a, b) => b.mv - a.mv);
+      const allocColorMap = {};
+      sortedByMv.forEach((x, idx) => { allocColorMap[x.code] = ALLOC_COLORS[idx % ALLOC_COLORS.length]; });
       return `
         <div class="kpi-grid mb-3">
           <div class="kpi-cell">
@@ -1967,27 +1997,51 @@
           </div>
         </div>
 
-        <div class="card rounded-2xl p-4 mb-3">
-          <h2 class="text-sm font-extrabold mb-3">Alokasi Portofolio (Nilai Pasar)</h2>
-          <div class="relative h-52">
-            <canvas id="allocChart"></canvas>
-          </div>
+        <div class="card rounded-2xl p-4 md:p-5 mb-3">
+          <h2 class="text-sm md:text-base font-extrabold mb-3">Nilai pasar portofolio</h2>
+          ${sorted.length ? `
+            <div class="relative mx-auto w-[230px] h-[230px] md:w-[260px] md:h-[260px]">
+              <canvas id="allocChart"></canvas>
+              <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center px-4">
+                <span class="text-[11px] md:text-xs font-medium muted">Nilai pasar</span>
+                <span class="text-lg md:text-xl font-extrabold tabular tracking-tight mt-0.5 leading-tight">${fmtRp(c.mv)}</span>
+              </div>
+            </div>
+            <div class="flex flex-wrap justify-center gap-x-4 gap-y-2 mt-4 px-1">
+              ${sortedByMv.map((x, idx) => {
+                const col = allocColorMap[x.code] || ALLOC_COLORS[idx % ALLOC_COLORS.length];
+                return `
+                  <div class="inline-flex items-center gap-1.5 text-[11px] md:text-xs whitespace-nowrap" title="${esc(x.code)}: ${fmtRp(x.mv)} (${x.weight.toFixed(1).replace('.', ',')}%)">
+                    <span class="w-3 h-3 rounded-[4px] shrink-0" style="background:${col};"></span>
+                    <span class="font-bold tracking-tight">${esc(x.code)}</span>
+                    <span class="muted tabular">${x.weight.toFixed(1).replace('.', ',')}%</span>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          ` : '<div class="text-xs muted py-6 text-center">Belum ada posisi aktif.</div>'}
         </div>
 
         <div class="card rounded-2xl p-4">
           <h2 class="text-sm font-extrabold mb-2">Performa Tiap Posisi</h2>
           <div class="space-y-2.5">
-            ${sorted.map(x => `
+            ${sorted.map((x, idx) => {
+              const col = allocColorMap[x.code] || ALLOC_COLORS[idx % ALLOC_COLORS.length];
+              return `
               <div>
                 <div class="flex items-center justify-between text-xs mb-1">
-                  <span class="font-bold">${esc(x.code)} <span class="muted font-normal">(${x.weight.toFixed(1).replace('.', ',')}%)</span></span>
+                  <span class="inline-flex items-center gap-1.5 font-bold">
+                    <span class="w-2.5 h-2.5 rounded-[3px] shrink-0" style="background:${col};"></span>
+                    ${esc(x.code)} <span class="muted font-normal">(${x.weight.toFixed(1).replace('.', ',')}%)</span>
+                  </span>
                   <span class="font-bold tabular ${cls(x.pl)}">${fmtRp(x.pl)} (${fmtPct(x.plp)})</span>
                 </div>
                 <div class="w-full h-1.5 rounded-full overflow-hidden" style="background: var(--bg-input);">
-                  <div class="h-full rounded-full" style="width:${x.weight}%; background: var(--amber);"></div>
+                  <div class="h-full rounded-full" style="width:${x.weight}%; background:${col};"></div>
                 </div>
               </div>
-            `).join('') || '<div class="text-xs muted">Belum ada posisi aktif.</div>'}
+              `;
+            }).join('') || '<div class="text-xs muted">Belum ada posisi aktif.</div>'}
           </div>
         </div>
       `;
@@ -3013,29 +3067,45 @@
     function initCharts(c) {
       const allocEl = document.getElementById('allocChart');
       if (allocEl && c.hold.length) {
-        const colors = ['#F5A623', '#38BDF8', '#34D399', '#A78BFA', '#FB7185', '#FACC15'];
+        const sortedHold = [...c.hold].sort((a, b) => b.mv - a.mv);
         charts.alloc = new Chart(allocEl.getContext('2d'), {
           type: 'doughnut',
           data: {
-            labels: c.hold.map(x => x.code),
+            labels: sortedHold.map(x => x.code),
             datasets: [{
-              data: c.hold.map(x => x.mv),
-              backgroundColor: colors.slice(0, c.hold.length),
-              borderColor: getCssVar('--bg-card'),
-              borderWidth: 3
+              data: sortedHold.map(x => x.mv),
+              backgroundColor: sortedHold.map((_, i) => ALLOC_COLORS[i % ALLOC_COLORS.length]),
+              borderWidth: 0,
+              hoverOffset: 5
             }]
           },
           options: {
             responsive: true,
             maintainAspectRatio: false,
-            cutout: '65%',
+            cutout: '66%',
+            rotation: 0,
+            layout: { padding: 4 },
             plugins: {
-              legend: {
-                position: 'bottom',
-                labels: { color: getCssVar('--text'), font: { family: 'Inter', size: 11, weight: '600' }, usePointStyle: true, padding: 12 }
-              },
+              legend: { display: false },
               tooltip: {
-                callbacks: { label: ctx => ` ${ctx.label}: ${fmtRp(ctx.parsed)} (${c.mv ? ((ctx.parsed / c.mv) * 100).toFixed(1) : 0}%)` }
+                backgroundColor: 'rgba(15, 23, 42, 0.94)',
+                titleColor: '#F8FAFC',
+                bodyColor: '#E2E8F0',
+                padding: 10,
+                cornerRadius: 10,
+                displayColors: true,
+                callbacks: {
+                  title: items => {
+                    const item = items[0];
+                    return item ? item.label : '';
+                  },
+                  label: ctx => {
+                    const row = sortedHold[ctx.dataIndex];
+                    const pct = c.mv ? ((ctx.parsed / c.mv) * 100).toFixed(1).replace('.', ',') : '0,0';
+                    const lotTxt = row && row.lot ? ` • ${fmtNum(row.lot)} lot` : '';
+                    return ` ${fmtRp(ctx.parsed)} (${pct}%)${lotTxt}`;
+                  }
+                }
               }
             }
           }
@@ -4349,7 +4419,11 @@
       if (ui.txType === 'beli' || ui.txType === 'jual') {
         autoProcessMaturedDividends(true);
         render();
-        if (ui.txType === 'beli') ensureDividendForCode(code, true);
+        if (ui.txType === 'beli') {
+          ensureDividendForCode(code, true);
+          oneClickFetchIdxPrices(false, true);
+          fetchHistoryPrices(false);
+        }
       }
     });
 
@@ -4481,15 +4555,41 @@
         if (showNotice) toast(`Proyeksi dividen ${code} otomatis ditambahkan!`);
       }
 
-      // Ambil riwayat dividen terbaru dari Yahoo Finance (events=div)
-      const list = await fetchYahooDividends(code);
-      if (list && list.length > 0 && !KNOWN_DIVS[code]) {
-        S.dh[code] = list;
-        S.dhAt = new Date().toLocaleString('id-ID') + ' (Yahoo Finance)';
-        autoProcessMaturedDividends(true);
+      // 1. Coba endpoint server Vercel (/api/dividend) terlebih dulu (anti-blokir & cepat)
+      let list = [];
+      let viaLabel = 'Vercel';
+      try {
+        const res = await fetchWithTimeout('/api/dividend?symbols=' + encodeURIComponent(code), 6500);
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.dividends && Array.isArray(data.dividends[code]) && data.dividends[code].length > 0) {
+            list = data.dividends[code];
+          }
+        }
+      } catch (_) {}
+
+      // 2. Fallback proxy CORS Yahoo Finance jika Vercel belum mengembalikan data
+      if (!list.length) {
+        viaLabel = 'Yahoo Finance';
+        list = await fetchYahooDividends(code);
+      }
+
+      if (list && list.length > 0) {
+        S.dh[code] = KNOWN_DIVS[code] ? KNOWN_DIVS[code].map(x => ({ ...x })) : list;
+        S.dhAt = new Date().toLocaleString('id-ID') + ` (${code}, ${viaLabel})`;
+        const addedMatured = autoProcessMaturedDividends(false);
         save();
         render();
-        if (showNotice) toast(`Dividen ${code} diperbarui dari Yahoo Finance`);
+        if (showNotice) {
+          toast(`✓ Dividen & proyeksi ${code} otomatis diperbarui` + (addedMatured > 0 ? ` (+${addedMatured} cair)` : ''));
+        }
+      } else if (KNOWN_DIVS[code]) {
+        const addedMatured = autoProcessMaturedDividends(false);
+        if (addedMatured > 0) {
+          save();
+          render();
+          if (showNotice) toast(`✓ +${addedMatured} dividen cair ${code} otomatis ditambahkan`);
+        }
       }
     }
 
@@ -4604,7 +4704,7 @@
     }
 
     let isFetchingIdxPrices = false;
-    async function oneClickFetchIdxPrices(fromModal = false) {
+    async function oneClickFetchIdxPrices(fromModal = false, silent = false) {
       if (isFetchingIdxPrices) return;
       const codes = calc().hold.map(h => h.code);
       if (!codes.length) return;
@@ -4622,7 +4722,7 @@
       }
       if (fromModal && info) {
         info.textContent = 'Mengambil harga terbaru dari Yahoo Finance...';
-      } else {
+      } else if (!silent) {
         toast('Memperbarui harga IDX...');
       }
 
@@ -4684,8 +4784,8 @@
         const bulkInp = document.getElementById('bulkPriceInput');
         if (bulkInp) bulkInp.value = codes.map(k => `${k} ${Math.round(S.px[k] || 0)}`).join('\n');
         if (info) info.textContent = `Berhasil memperbarui ${n}/${codes.length} saham dari ${via}!`;
-        toast(`✓ ${n}/${codes.length} harga IDX diperbarui!`);
-      } else {
+        if (!silent) toast(`✓ ${n}/${codes.length} harga IDX diperbarui!`);
+      } else if (!silent) {
         if (!fromModal) openPriceModal();
         const infoAfter = document.getElementById('priceModalInfo');
         if (infoAfter) {
@@ -5214,15 +5314,38 @@
       toast('Gambar diunduh (siap dibagikan dari galeri)');
     });
 
-    // Init (otomatis masukkan dividen yang sudah cair & sinkron cloud Supabase)
+    // Auto-refresh harga live saham (Holdings/Posisi) & riwayat + IHSG (Performa) secara otomatis saat aplikasi dibuka
+    let lastAutoMarketRefreshAt = 0;
+    async function autoRefreshMarketData(force = false) {
+      const now = Date.now();
+      if (!force && now - lastAutoMarketRefreshAt < 120000) return;
+      if (!(S.tx || []).length) return;
+      lastAutoMarketRefreshAt = now;
+      await Promise.allSettled([
+        oneClickFetchIdxPrices(false, true),
+        fetchHistoryPrices(false),
+        autoUpdateAllDividends(false)
+      ]);
+    }
+
+    // Init (otomatis masukkan dividen yang sudah cair, sinkron cloud Supabase, & langsung update harga + IHSG)
     autoProcessMaturedDividends(false);
     render();
-    cloudPull(false);
+    cloudPull(false).finally(() => autoRefreshMarketData(true));
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') cloudPull(false);
+      if (document.visibilityState === 'visible') {
+        cloudPull(false);
+        autoRefreshMarketData(false);
+      }
     });
-    window.addEventListener('focus', () => cloudPull(false));
-    window.addEventListener('online', () => cloudPull(false));
+    window.addEventListener('focus', () => {
+      cloudPull(false);
+      autoRefreshMarketData(false);
+    });
+    window.addEventListener('online', () => {
+      cloudPull(false);
+      autoRefreshMarketData(true);
+    });
     setInterval(() => {
       if (!document.hidden) cloudPull(false);
     }, 10000);
