@@ -542,6 +542,11 @@
   </div>
 
   <!-- Share Screenshot Card Modal -->
+  <!-- Stock Detail Popup Modal (sesuai referensi foto) -->
+  <div id="stockDetailModal" class="fixed inset-0 bg-black/55 backdrop-blur-[2px] z-50 hidden items-center justify-center p-4">
+    <div id="stockDetailContent" class="card w-full max-w-[390px] rounded-[24px] p-5 shadow-2xl max-h-[90vh] overflow-y-auto" style="border: 1px solid var(--border);"></div>
+  </div>
+
   <div id="shareModal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
     <div class="w-full max-w-sm space-y-3">
       <div class="flex items-center justify-between px-1">
@@ -1201,30 +1206,29 @@
         const wClamped = Math.max(0, Math.min(100, x.weight));
         return `
           <div class="hold-row">
-            <!-- Mobile Row (4 kolom, tetap seperti biasa) -->
+            <!-- Mobile Row (Model 4 Minimalist Custom) -->
             <div class="hold-mob-only">
-              <div class="hold-row-grid" data-expand="${esc(x.code)}">
-                <div class="flex items-center gap-2 min-w-0">
-                  ${logoBadge(x.code)}
-                  <div class="min-w-0">
-                    <div class="cell-main text-[12.5px] font-extrabold flex items-center gap-0.5 truncate">
-                      ${esc(x.code)}
-                      <svg class="w-3 h-3 dim transition-transform ${isOpen ? 'rotate-180' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m6 9 6 6 6-6"/></svg>
+              <div class="px-3.5 py-3 cursor-pointer transition" data-expand="${esc(x.code)}">
+                <div class="flex items-center justify-between gap-2.5">
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    ${logoBadge(x.code)}
+                    <div class="min-w-0">
+                      <div class="text-[14px] font-extrabold leading-tight flex items-center gap-1 truncate">
+                        ${esc(x.code)}
+                      </div>
+                      <div class="text-[11px] font-medium muted tabular mt-0.5">${fmtNum(x.lots)} lot</div>
                     </div>
-                    <div class="cell-sub text-[10.5px] muted tabular">${fmtNum(x.lots)} lot</div>
+                  </div>
+                  <div class="text-right shrink-0">
+                    <div class="text-[13.5px] font-extrabold tabular leading-tight">${fmtRp(x.mv)}</div>
+                    <div class="text-[11px] font-bold tabular mt-0.5 ${cls(x.pl)}">${fmtRp(x.pl)} (${fmtPct(x.plp)})</div>
                   </div>
                 </div>
-                <div class="text-right min-w-0">
-                  <div class="cell-main text-[12px] font-bold tabular whitespace-nowrap">${fmtRp(x.last)}</div>
-                  <div class="cell-sub text-[10.5px] muted tabular whitespace-nowrap">${fmtRp(x.avg)}</div>
-                </div>
-                <div class="text-right min-w-0">
-                  <div class="cell-main text-[12px] font-bold tabular whitespace-nowrap">${fmtRp(x.mv)}</div>
-                  <div class="cell-sub text-[10.5px] muted tabular whitespace-nowrap">${fmtRp(x.cost)}</div>
-                </div>
-                <div class="text-right min-w-0">
-                  <div class="cell-main text-[12px] font-bold tabular whitespace-nowrap ${cls(x.pl)}">${fmtRp(x.pl)}</div>
-                  <div class="cell-sub text-[10.5px] font-bold tabular whitespace-nowrap ${cls(x.pl)}">${fmtPct(x.plp)}</div>
+                <div class="flex items-center gap-2 mt-2 text-[10.5px] tabular">
+                  <span class="muted whitespace-nowrap">Avg ${fmtNum(x.avg)} <span class="dim">&rarr;</span> <b class="font-bold" style="color: var(--text);">${fmtNum(x.last)}</b></span>
+                  <span class="font-bold whitespace-nowrap ${x.dayDiff !== null ? cls(x.dayDiff) : 'muted'}">
+                    ${x.dayDiff !== null ? `${x.dayDiff > 0 ? '+' : ''}${fmtNum(x.dayDiff)} (${fmtPct(x.dayPct)})` : 'Hari ini: —'}
+                  </span>
                 </div>
               </div>
             </div>
@@ -1270,64 +1274,6 @@
                 </div>
               </div>
             </div>
-            ${isOpen ? `
-              <div class="px-3 pb-3 pt-1">
-                <div class="card-2 rounded-xl p-3 space-y-2.5">
-                  <div class="grid grid-cols-3 gap-2 text-center">
-                    <div>
-                      <div class="text-[10px] muted uppercase font-semibold">Bobot</div>
-                      <div class="text-xs font-extrabold tabular mt-0.5">${x.weight.toFixed(1).replace('.', ',')}%</div>
-                    </div>
-                    <div>
-                      <div class="text-[10px] muted uppercase font-semibold">Est. Div/Thn</div>
-                      <div class="text-xs font-extrabold tabular up mt-0.5">${fmtRpShort(x.annualDiv)}</div>
-                    </div>
-                    <div>
-                      <div class="text-[10px] muted uppercase font-semibold">Yield on Cost</div>
-                      <div class="text-xs font-extrabold tabular mt-0.5" style="color: var(--cyan);">${x.yoc.toFixed(2).replace('.', ',')}%</div>
-                    </div>
-                  </div>
-                  <div class="flex items-center justify-between px-2.5 py-1.5 rounded-lg" style="background: var(--bg-input); border: 1px solid var(--border);">
-                    <span class="text-[10.5px] muted uppercase font-semibold">Dividend Yield</span>
-                    <span class="text-xs font-extrabold tabular up">${x.divYield.toFixed(2).replace('.', ',')}%</span>
-                  </div>
-                  <div class="flex items-center justify-between gap-1.5 pt-2 border-t flex-wrap" style="border-color: var(--border);">
-                    <div class="flex items-center justify-between gap-2 w-full">
-                      <div class="flex items-center gap-1.5">
-                        <label class="text-[11px] font-semibold muted whitespace-nowrap">Harga:</label>
-                        <input type="number" data-inline-px="${esc(x.code)}" value="${Math.round(x.last)}" min="1"
-                          class="inp w-20 rounded-lg px-2 py-1.5 text-xs font-bold text-right tabular" />
-                      </div>
-                      <div class="text-right tabular text-xs font-bold whitespace-nowrap">
-                        ${x.dayDiff !== null
-                          ? `<span class="${cls(x.dayDiff)}">${x.dayDiff > 0 ? '+' : ''}${fmtNum(x.dayDiff)} (${fmtPct(x.dayPct)})</span>`
-                          : `<span class="text-[10.5px] muted font-medium">Hari ini: -</span>`
-                        }
-                      </div>
-                    </div>
-                    <div class="flex items-center justify-between gap-2 w-full">
-                      <div class="flex items-center gap-1.5 shrink-0">
-                        <button type="button" data-quick-tx="beli:${esc(x.code)}" class="up-pill text-[11px] font-bold px-2.5 py-1.5 rounded-lg">Beli</button>
-                        <button type="button" data-quick-tx="jual:${esc(x.code)}" class="dn-pill text-[11px] font-bold px-2.5 py-1.5 rounded-lg">Jual</button>
-                        <button type="button" data-share-code="${esc(x.code)}" class="chip-amber text-[11px] font-bold px-2.5 py-1.5 rounded-lg inline-flex items-center gap-1">
-                          <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-                            <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>
-                            <path d="m8.59 13.51 6.83 3.98M15.41 6.51l-6.82 3.98"/>
-                          </svg>
-                          Bagikan
-                        </button>
-                      </div>
-                      <div class="text-right tabular leading-tight shrink-0">
-                        <div class="text-[9.5px] font-semibold uppercase tracking-wide muted">Hari ini</div>
-                        <div class="text-xs font-extrabold whitespace-nowrap ${x.dayDiff !== null ? cls(x.dayDiff) : 'muted'}">
-                          ${x.dayDiff !== null ? `${x.dayDiff > 0 ? '+' : ''}${fmtRp(Math.round(x.dayDiff * x.sh))}` : '-'}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            ` : ''}
           </div>
         `;
       }).join('') : `<div class="p-6 text-center text-xs muted">Tidak ada saham ditemukan. Ketuk <b>+ Transaksi</b> untuk menambah posisi.</div>`;
@@ -1369,11 +1315,9 @@
         <!-- Holdings Table Card -->
         <div class="card rounded-2xl overflow-x-auto">
           <div class="hold-mob-only">
-            <div class="hold-row-grid text-[10px] font-semibold muted border-b cursor-default" style="border-color: var(--border); background: var(--bg-card-2);">
-              <div>Saham<br/><span class="dim font-normal">Lot</span></div>
-              <div class="text-right">Harga<br/><span class="dim font-normal">Avg cost</span></div>
-              <div class="text-right">Nilai pasar<br/><span class="dim font-normal">Invested</span></div>
-              <div class="text-right">Potensi P/L<br/><span class="dim font-normal">P/L %</span></div>
+            <div class="flex items-center justify-between px-3.5 py-2 text-[10px] font-bold uppercase tracking-wider muted border-b" style="border-color: var(--border); background: var(--bg-card-2);">
+              <span>Saham / Lot</span>
+              <span>Nilai &amp; Potensi P/L</span>
             </div>
           </div>
           <div class="hold-desk-only">
@@ -2491,15 +2435,16 @@
             <button type="button" data-stat-sub="trade" class="py-3 text-xs font-extrabold tracking-wide uppercase muted">Trade</button>
           </div>
           <div class="p-4">
-            <div class="text-xs font-bold muted">Total Ekuitas</div>
-            <div class="text-2xl sm:text-3xl font-extrabold tabular mt-1">${fmtRp(c.mv)}</div>
-            <div class="relative h-48 mt-3">
+            <div class="text-[11px] font-bold uppercase tracking-wider muted">Total Equity</div>
+            <div id="statEqVal" class="text-2xl sm:text-3xl font-extrabold tabular mt-0.5">${fmtRp(c.mv)}</div>
+            <div id="statEqSub" class="text-xs font-bold tabular mt-1 min-h-[18px] muted">&nbsp;</div>
+            <div class="relative h-48 mt-2">
               <canvas id="statEquityChart"></canvas>
             </div>
             <div class="grid grid-cols-6 gap-1 mt-3 pt-1">
               ${ranges.map(r => `
-                <button type="button" data-stat-range="${r}" class="py-1.5 text-xs font-bold text-center transition"
-                  style="${ui.statRange === r ? 'color: #10B981; border-bottom: 2.5px solid #10B981;' : 'color: var(--text-muted); border-bottom: 2.5px solid transparent;'}">${r}</button>
+                <button type="button" data-stat-range="${r}" class="py-1.5 text-xs font-extrabold text-center transition"
+                  style="${ui.statRange === r ? 'color: #F59E0B; border-bottom: 2.5px solid #F59E0B;' : 'color: var(--text-muted); border-bottom: 2.5px solid transparent;'}">${r}</button>
               `).join('')}
             </div>
           </div>
@@ -3326,12 +3271,123 @@
 
       const statEl = document.getElementById('statEquityChart');
       if (statEl) {
-        const allPts = buildEquitySeries(c);
-        const visPts = filterPointsByRange(allPts, ui.statRange);
+        const rawAllPts = buildEquitySeries(c);
+        // Saring hanya hari bursa aktif (lewati Sabtu, Minggu & hari libur IDX)
+        const _tradedDates = new Set();
+        let _minHD = '9999-99-99', _maxHD = '0000-00-00';
+        if (S.pxHist && typeof S.pxHist === 'object') {
+          Object.values(S.pxHist).forEach(mp => {
+            if (!mp || typeof mp !== 'object') return;
+            Object.keys(mp).forEach(d => {
+              if (/^\d{4}-\d{2}-\d{2}$/.test(d) && mp[d] > 0) {
+                _tradedDates.add(d);
+                if (d < _minHD) _minHD = d;
+                if (d > _maxHD) _maxHD = d;
+              }
+            });
+          });
+        }
+        const _fixedHol = new Set(['01-01', '12-24', '12-25', '12-31']);
+        const _isTradeDay = (ds) => {
+          const dt = new Date(ds + 'T00:00:00Z');
+          if (isNaN(dt.getTime())) return true;
+          const dow = dt.getUTCDay();
+          if (dow === 0 || dow === 6) return false;
+          if (_tradedDates.size > 0 && ds >= _minHD && ds <= _maxHD) return _tradedDates.has(ds);
+          if (_fixedHol.has(ds.slice(5))) return false;
+          return true;
+        };
+        const allPts = [];
+        let _pendFlow = 0;
+        for (const p of rawAllPts) {
+          _pendFlow += (p.flow || 0);
+          if (_isTradeDay(p.date)) {
+            allPts.push({ ...p, flow: _pendFlow });
+            _pendFlow = 0;
+          }
+        }
+        if (_pendFlow !== 0 && allPts.length) {
+          allPts[allPts.length - 1].flow += _pendFlow;
+        }
+        const chartAllPts = allPts.length >= 2 ? allPts : rawAllPts;
+        const visPts = filterPointsByRange(chartAllPts, ui.statRange);
+        const todayStr = new Date().toISOString().slice(0, 10);
+        const hasPrevPx = (c.hold || []).some(h => S.prevPx && S.prevPx[h.code] > 0);
+        const todayDayPnl = Math.round((c.hold || []).reduce((acc, h) => {
+          const prevPx = (S.prevPx && S.prevPx[h.code] > 0) ? S.prevPx[h.code] : h.last;
+          return acc + ((h.last - prevPx) * h.sh);
+        }, 0));
+
+        // Hitung perubahan harian murni (keluarkan arus modal beli/jual) per titik untuk subtitle interaktif
+        const eqPtsMeta = visPts.map((p, i) => {
+          const allIdx = chartAllPts.findIndex(ap => ap.date === p.date);
+          let diff = 0;
+          let base = p.eq;
+          if (p.date === todayStr && hasPrevPx) {
+            diff = todayDayPnl;
+            base = p.eq - diff;
+          } else if (allIdx > 0) {
+            const prevPt = chartAllPts[allIdx - 1];
+            const bothHist = p.fromHist && prevPt.fromHist;
+            const bothLive = p.isLive && prevPt.isLive;
+            if (bothHist || (bothLive && !p.fromHist && !prevPt.fromHist)) {
+              const flow = p.flow || 0;
+              diff = (p.eq - prevPt.eq) - flow;
+              base = prevPt.eq + Math.max(0, flow);
+            }
+          }
+          const pct = base > 0 ? (diff / base) * 100 : 0;
+          return { date: p.date, label: fmtShortDateID(p.date), eq: p.eq, diff: Math.round(diff), pct };
+        });
+
+        const eqValEl = document.getElementById('statEqVal');
+        const eqSubEl = document.getElementById('statEqSub');
+        const updateEqHeader = (idx) => {
+          if (!eqValEl || !eqSubEl || !eqPtsMeta.length) return;
+          const m = eqPtsMeta[Math.max(0, Math.min(eqPtsMeta.length - 1, idx))];
+          eqValEl.textContent = fmtRp(m.eq);
+          const sign = m.diff > 0 ? '+' : (m.diff < 0 ? '-' : '');
+          const absDiff = Math.round(Math.abs(m.diff)).toLocaleString('id-ID');
+          const pctSign = m.pct > 0 ? '+' : '';
+          const pctStr = m.pct.toFixed(2).replace('.', ',');
+          eqSubEl.textContent = `${m.label} · ${sign}${absDiff} (${pctSign}${pctStr}%)`;
+          eqSubEl.style.color = m.diff > 0 ? '#10B981' : (m.diff < 0 ? '#EF4444' : 'var(--text-muted)');
+        };
+        if (eqPtsMeta.length) updateEqHeader(eqPtsMeta.length - 1);
+
+        let activeCrosshairIdx = null;
+        const statCrosshairPlugin = {
+          id: 'statCrosshair',
+          afterDatasetsDraw(chart) {
+            if (activeCrosshairIdx === null || activeCrosshairIdx === undefined) return;
+            const meta = chart.getDatasetMeta(0);
+            const pt = meta && meta.data ? meta.data[activeCrosshairIdx] : null;
+            if (!pt) return;
+            const { ctx, chartArea } = chart;
+            if (!chartArea) return;
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(pt.x, chartArea.top);
+            ctx.lineTo(pt.x, chartArea.bottom);
+            ctx.lineWidth = 1;
+            ctx.strokeStyle = 'rgba(100, 116, 139, 0.55)';
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, 5.5, 0, Math.PI * 2);
+            ctx.fillStyle = '#10B981';
+            ctx.fill();
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = getCssVar('--bg-card') || '#0F172A';
+            ctx.stroke();
+            ctx.restore();
+          }
+        };
+
         const sctx = statEl.getContext('2d');
-        const grad = sctx.createLinearGradient(0, 0, 0, 180);
-        grad.addColorStop(0, 'rgba(16, 185, 129, 0.25)');
-        grad.addColorStop(1, 'rgba(16, 185, 129, 0.01)');
+        const grad = sctx.createLinearGradient(0, 0, 0, 190);
+        grad.addColorStop(0, 'rgba(16, 185, 129, 0.22)');
+        grad.addColorStop(1, 'rgba(16, 185, 129, 0.02)');
         charts.statEq = new Chart(sctx, {
           type: 'line',
           data: {
@@ -3340,49 +3396,59 @@
               label: 'Ekuitas',
               data: visPts.map(p => p.eq),
               borderColor: '#10B981',
-              borderWidth: 2.2,
+              borderWidth: 2.3,
               backgroundColor: grad,
               fill: true,
-              tension: 0.22,
+              tension: 0.14,
               pointRadius: 0,
-              pointHoverRadius: 4,
-              pointHoverBackgroundColor: '#10B981'
+              pointHoverRadius: 0
             }]
           },
+          plugins: [statCrosshairPlugin],
           options: {
             responsive: true,
             maintainAspectRatio: false,
             interaction: { mode: 'index', intersect: false },
+            onHover: (event, elements, chart) => {
+              if (elements && elements.length > 0) {
+                const idx = elements[0].index;
+                if (activeCrosshairIdx !== idx) {
+                  activeCrosshairIdx = idx;
+                  updateEqHeader(idx);
+                  chart.draw();
+                }
+              }
+            },
             plugins: {
               legend: { display: false },
-              tooltip: {
-                backgroundColor: '#0F172A',
-                titleColor: '#E2E8F0',
-                bodyColor: '#10B981',
-                callbacks: { label: ctx => 'Ekuitas: ' + fmtRp(ctx.parsed.y) }
-              }
+              tooltip: { enabled: false }
             },
             scales: {
               x: {
                 grid: { display: false },
+                border: { display: false },
                 ticks: {
                   color: getCssVar('--text-muted'),
-                  font: { family: 'Inter', size: 9.5, weight: '500' },
-                  maxTicksLimit: 5,
+                  font: { family: 'Inter', size: 10, weight: '500' },
+                  maxTicksLimit: 4,
                   maxRotation: 0,
                   minRotation: 0
                 }
               },
               y: {
                 position: 'right',
-                border: { display: false },
-                grid: { color: 'rgba(148,163,184,0.12)' },
+                border: { display: false, dash: [3, 3] },
+                grid: {
+                  color: 'rgba(148,163,184,0.22)',
+                  tickLength: 0
+                },
                 ticks: {
                   color: getCssVar('--text-muted'),
-                  font: { family: 'Inter', size: 9.5, weight: '500' },
-                  maxTicksLimit: 5,
+                  font: { family: 'Inter', size: 10, weight: '500' },
+                  maxTicksLimit: 4,
+                  padding: 8,
                   callback: v => {
-                    if (v >= 1e6) return (v / 1e6).toFixed(v >= 10e6 ? 1 : 2).replace('.', ',') + ' Jt';
+                    if (v >= 1e6) return (v / 1e6).toFixed(1).replace('.', ',') + ' Jt';
                     if (v >= 1000) return Math.round(v / 1000) + ' Rb';
                     return String(Math.round(v));
                   }
@@ -3391,6 +3457,17 @@
             }
           }
         });
+
+        // Reset ke titik terbaru saat mouse/jari keluar dari area chart
+        const resetCrosshair = () => {
+          if (activeCrosshairIdx !== null) {
+            activeCrosshairIdx = null;
+            if (eqPtsMeta.length) updateEqHeader(eqPtsMeta.length - 1);
+            if (charts.statEq) charts.statEq.draw();
+          }
+        };
+        statEl.addEventListener('mouseleave', resetCrosshair);
+        statEl.addEventListener('touchend', resetCrosshair, { passive: true });
       }
 
       const perfTwrEl = document.getElementById('perfTwrChart');
@@ -3986,9 +4063,7 @@
       });
       document.querySelectorAll('[data-expand]').forEach(el => {
         el.addEventListener('click', () => {
-          const code = el.dataset.expand;
-          ui.expanded = ui.expanded === code ? null : code;
-          render();
+          openStockDetailModal(el.dataset.expand);
         });
       });
       document.querySelectorAll('[data-inline-px]').forEach(inp => {
@@ -4799,6 +4874,131 @@
 
     let currentShareStock = null;
     let currentShareDiv = null;
+
+    function closeStockDetailModal() {
+      const m = document.getElementById('stockDetailModal');
+      if (!m) return;
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function openStockDetailModal(code) {
+      const c = calc();
+      const x = c.hold.find(h => h.code === code);
+      if (!x) return;
+      const modal = document.getElementById('stockDetailModal');
+      const box = document.getElementById('stockDetailContent');
+      if (!modal || !box) return;
+
+      const isUp = x.pl > 0;
+      const isDn = x.pl < 0;
+      const plLabel = isDn ? 'Minus' : (isUp ? 'Untung' : 'Impas');
+      const plPillStyle = isDn
+        ? 'background: rgba(244, 63, 94, 0.14); color: #E11D48;'
+        : (isUp ? 'background: rgba(16, 185, 129, 0.14); color: #059669;' : 'background: var(--bg-card-2); color: var(--text-muted);');
+
+      const hasDay = x.dayDiff !== null && x.dayDiff !== undefined && Number.isFinite(x.dayDiff);
+      const dayUp = hasDay && x.dayDiff > 0;
+      const dayDn = hasDay && x.dayDiff < 0;
+      const dayPillStyle = dayDn
+        ? 'background: rgba(244, 63, 94, 0.14); color: #E11D48;'
+        : (dayUp ? 'background: rgba(16, 185, 129, 0.14); color: #059669;' : 'background: var(--bg-card-2); color: var(--text-muted);');
+      const dayDiffTxt = hasDay ? `${x.dayDiff > 0 ? '+' : ''}${fmtNum(x.dayDiff)} (${fmtPct(x.dayPct)})` : '0 (0,00%)';
+      const dayPosVal = hasDay ? Math.round(x.dayDiff * x.sh) : 0;
+      const dayPosColor = dayDn ? '#E11D48' : (dayUp ? '#059669' : 'var(--text-muted)');
+      const plRowColor = isDn ? '#E11D48' : (isUp ? '#059669' : 'var(--text)');
+
+      box.innerHTML = `
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="scale-110 origin-left shrink-0">${logoBadge(x.code)}</div>
+            <div class="text-[20px] font-extrabold tracking-tight truncate">${esc(x.code)}</div>
+          </div>
+          <button type="button" id="closeStockDetailBtn" class="px-4 py-1.5 rounded-xl text-[13px] font-bold shrink-0" style="background: var(--bg-card-2); color: var(--text); border: 1px solid var(--border);">Tutup</button>
+        </div>
+
+        <div class="mt-5">
+          <div class="text-[11px] font-bold uppercase tracking-wider muted">Harga Sekarang</div>
+          <div class="flex items-center gap-2.5 flex-wrap mt-1">
+            <div class="text-[28px] font-extrabold tabular tracking-tight leading-none">${fmtRp(x.last)}</div>
+            ${hasDay ? `<span class="text-[13px] font-bold tabular px-2.5 py-1 rounded-full leading-none" style="${dayPillStyle}">${dayDiffTxt}</span>` : ''}
+          </div>
+          ${hasDay ? `<div class="text-[13px] font-semibold tabular mt-2" style="color: ${dayPosColor};">Posisimu hari ini ${dayPosVal < 0 ? '-' : ''}${fmtRp(Math.abs(dayPosVal))}</div>` : ''}
+          <div class="text-[12px] muted mt-1 leading-snug">Diperbarui ${esc(S.pxAt || 'Manual')}</div>
+          <div class="mt-3">
+            <span class="inline-block text-[13.5px] font-bold tabular px-3.5 py-1.5 rounded-full" style="${plPillStyle}">
+              ${plLabel} ${isUp ? '+' : ''}${fmtRp(x.pl)} (${fmtPct(x.plp)})
+            </span>
+          </div>
+        </div>
+
+        <div class="mt-4 divide-y" style="border-color: var(--border);">
+          <div class="flex items-center justify-between py-3 text-[14px]">
+            <span class="muted">Jumlah</span>
+            <span class="font-bold tabular">${fmtNum(x.lots)} lot (${fmtNum(x.sh)} lembar)</span>
+          </div>
+          <div class="flex items-center justify-between py-3 text-[14px]">
+            <span class="muted">Harga rata-rata</span>
+            <span class="font-bold tabular">${fmtRp(x.avg)}</span>
+          </div>
+          <div class="flex items-center justify-between py-3 text-[14px]">
+            <span class="muted">Modal</span>
+            <span class="font-bold tabular">${fmtRp(x.cost)}</span>
+          </div>
+          <div class="flex items-center justify-between py-3 text-[14px]">
+            <span class="muted">${plLabel}</span>
+            <span class="font-bold tabular" style="color: ${plRowColor};">${isUp ? '+' : ''}${fmtRp(x.pl)} (${fmtPct(x.plp)})</span>
+          </div>
+          <div class="flex items-center justify-between py-3 text-[14px]">
+            <span class="muted">Nilai pasar</span>
+            <span class="font-bold tabular">${fmtRp(x.mv)}</span>
+          </div>
+          <div class="flex items-center justify-between py-3 text-[14px] gap-3">
+            <label for="detailManualPx" class="muted">Ubah harga manual</label>
+            <input type="number" id="detailManualPx" value="${Math.round(x.last)}" min="1"
+              class="inp w-28 rounded-xl px-3 py-1.5 text-[14px] font-bold text-right tabular" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 mt-4 pt-3 border-t" style="border-color: var(--border);">
+          <div>
+            <div class="text-[10.5px] font-bold uppercase tracking-wider muted">Dividen Yield</div>
+            <div class="text-[16px] font-extrabold tabular mt-0.5">${x.divYield.toFixed(2).replace('.', ',')}%</div>
+          </div>
+          <div>
+            <div class="text-[10.5px] font-bold uppercase tracking-wider muted">Yield on Cost</div>
+            <div class="text-[16px] font-extrabold tabular mt-0.5">${x.yoc.toFixed(2).replace('.', ',')}%</div>
+          </div>
+        </div>
+      `;
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+
+      const closeBtn = document.getElementById('closeStockDetailBtn');
+      if (closeBtn) closeBtn.addEventListener('click', closeStockDetailModal);
+
+      const pxInp = document.getElementById('detailManualPx');
+      if (pxInp) {
+        pxInp.addEventListener('change', () => {
+          const v = parseFloat(pxInp.value);
+          if (v > 0) {
+            S.prevPx = S.prevPx || {};
+            if (!S.prevPx[code] && S.px[code] > 0 && S.px[code] !== v) S.prevPx[code] = S.px[code];
+            S.px[code] = Math.round(v);
+            S.pxAt = new Date().toLocaleString('id-ID') + ' (manual)';
+            save();
+            render();
+            openStockDetailModal(code);
+            toast(`Harga ${code} diperbarui`);
+          }
+        });
+      }
+    }
+
+    document.getElementById('stockDetailModal').addEventListener('click', e => {
+      if (e.target.id === 'stockDetailModal') closeStockDetailModal();
+    });
 
     function openShareModal(code) {
       const h = calc().hold.find(x => x.code === code);
