@@ -515,8 +515,8 @@
         <div id="txEst" class="text-xs muted tabular px-3 py-2 rounded-xl card-2">Estimasi nilai: Rp 0</div>
         <div id="txErr" class="text-xs font-semibold dn hidden"></div>
         <div class="flex gap-2 pt-1">
-          <button type="button" id="cancelTxBtn" class="card-2 flex-1 py-2.5 rounded-xl text-sm font-bold">Batal</button>
-          <button type="submit" id="txSubmitBtn" class="btn-amber flex-[2] py-2.5 rounded-xl text-sm font-extrabold">Simpan Transaksi</button>
+          <button type="button" id="saveAndNextTxBtn" class="card-2 flex-1 py-2.5 px-2 rounded-xl text-[13px] font-bold whitespace-nowrap">Lanjut &amp; Simpan</button>
+          <button type="submit" id="txSubmitBtn" class="btn-amber flex-[1.2] py-2.5 px-2 rounded-xl text-[13px] font-extrabold whitespace-nowrap">Simpan Transaksi</button>
         </div>
       </form>
     </div>
@@ -621,11 +621,11 @@
     // Jadwal dividen terverifikasi IDX (exact cumDate, exDate, payDate)
     const KNOWN_DIVS = {
       BBRI: [
-        { y: 2027, m: 1, dps: 140, payDate: '2027-01-15' },
+        { y: 2027, m: 1, dps: 140, cumDate: '2026-12-30', payDate: '2027-01-15' },
         { y: 2026, m: 5, dps: 209, cumDate: '2026-04-20', exDate: '2026-04-21', payDate: '2026-05-08' }
       ],
       BMRI: [
-        { y: 2027, m: 1, dps: 129, payDate: '2027-01-15' },
+        { y: 2027, m: 1, dps: 129, cumDate: '2026-12-30', payDate: '2027-01-15' },
         { y: 2026, m: 5, dps: 376.96, cumDate: '2026-05-08', exDate: '2026-05-11', payDate: '2026-05-25' },
         { y: 2026, m: 10, dps: 66, payDate: '2026-10-02' }
       ],
@@ -1451,6 +1451,58 @@
         (b[1].lastDate || '').localeCompare(a[1].lastDate || '') || b[1].total - a[1].total
       );
 
+      // Dividen Akan Datang: dividen yang sudah diumumkan & sudah melewati / tepat di cum date, menunggu cair (WIB)
+      const todayWIB = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
+      const sortedTxAll = [...(S.tx || [])].filter(t => t && t.date).sort((a, b) => a.date.localeCompare(b.date) || (a.id || 0) - (b.id || 0));
+      const shAtDate = (code, dateStr) => {
+        let sh = 0;
+        for (const t of sortedTxAll) {
+          if (t.code !== code || t.type === 'dividen' || t.date > dateStr) continue;
+          if (t.type === 'beli') sh += (t.lot || 0) * 100;
+          else if (t.type === 'jual') sh = Math.max(0, sh - (t.lot || 0) * 100);
+        }
+        return sh;
+      };
+      const MN_UP = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+      const fmtUpDate = (ds) => {
+        const parts = String(ds || '').split('-');
+        if (parts.length !== 3) return ds || '—';
+        return `${parseInt(parts[2], 10)} ${MN_UP[Math.max(0, parseInt(parts[1], 10) - 1)]} ${parts[0]}`;
+      };
+      const seenUp = new Set();
+      const upcomingList = [];
+      const upCodes = [...new Set([
+        ...Object.keys(KNOWN_DIVS),
+        ...Object.keys(S.dh || {})
+      ])];
+      upCodes.forEach(code => {
+        const src = (KNOWN_DIVS[code] && KNOWN_DIVS[code].length) ? KNOWN_DIVS[code] : ((S.dh && Array.isArray(S.dh[code])) ? S.dh[code] : []);
+        src.forEach(item => {
+          if (!item || !(item.dps > 0) || !item.payDate || !item.cumDate) return;
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(item.payDate) || !/^\d{4}-\d{2}-\d{2}$/.test(item.cumDate)) return;
+          if (item.cumDate > todayWIB || item.payDate <= todayWIB) return;
+          const dedupKey = `${code}|${item.payDate}`;
+          if (seenUp.has(dedupKey)) return;
+          const eligSh = shAtDate(code, item.cumDate);
+          if (!(eligSh > 0)) return;
+          seenUp.add(dedupKey);
+          const daysLeft = Math.max(0, Math.round((new Date(item.payDate + 'T00:00:00Z') - new Date(todayWIB + 'T00:00:00Z')) / 86400000));
+          upcomingList.push({
+            code,
+            name: IDX_NAMES[code] || 'Saham IDX',
+            cumDate: item.cumDate,
+            payDate: item.payDate,
+            dps: item.dps,
+            sh: eligSh,
+            lots: eligSh / 100,
+            estAmt: Math.round(eligSh * item.dps),
+            daysLeft
+          });
+        });
+      });
+      upcomingList.sort((a, b) => a.payDate.localeCompare(b.payDate) || b.estAmt - a.estAmt);
+      const upcomingTotal = upcomingList.reduce((sum, u) => sum + u.estAmt, 0);
+
       return `
         <div class="grid grid-cols-2 md:grid-cols-4 gap-2.5 md:gap-3.5 mb-3">
           <div class="card rounded-2xl p-3.5 min-w-0">
@@ -1463,6 +1515,74 @@
             <div class="text-[17px] sm:text-xl font-extrabold tabular mt-1.5 whitespace-nowrap" style="color: var(--cyan);">${yocRecv}%</div>
             <div class="text-[10.5px] muted tabular mt-1 truncate">Rata-rata ${fmtRpShort(avgMonthlyRecv)}/bln</div>
           </div>
+        </div>
+
+        <!-- Dividen Akan Datang (muncul otomatis begitu sudah cum date) -->
+        <div class="card rounded-2xl p-4 mb-3">
+          <div class="flex items-start justify-between gap-2 mb-3">
+            <div>
+              <div class="flex items-center gap-2">
+                <h2 class="text-sm font-extrabold">Dividen Akan Datang</h2>
+                <span class="text-[10.5px] font-bold px-1.5 py-0.5 rounded-md card-2 tabular">${upcomingList.length}</span>
+              </div>
+              <p class="text-[11px] muted mt-0.5">Dividen yang sudah diumumkan &amp; sudah melewati cum date</p>
+            </div>
+            ${upcomingList.length ? `<span class="chip-amber text-[11px] font-extrabold tabular px-2.5 py-1 rounded-lg shrink-0 whitespace-nowrap">${fmtRp(upcomingTotal)}</span>` : ''}
+          </div>
+          ${upcomingList.length ? `
+            <div class="${upcomingList.length > 1 ? 'flex gap-2.5 overflow-x-auto snap-x snap-mandatory pb-1 -mx-1 px-1' : ''}" style="${upcomingList.length > 1 ? 'scrollbar-width: none; -ms-overflow-style: none;' : ''}">
+              ${upcomingList.map(u => {
+                const cdLabel = u.daysLeft === 0 ? 'Cair hari ini' : (u.daysLeft === 1 ? 'Cair besok' : `${u.daysLeft} hari lagi`);
+                return `
+                  <div class="card-2 rounded-xl p-3 ${upcomingList.length > 1 ? 'w-[88%] sm:w-[340px] shrink-0 snap-start' : 'w-full'}">
+                    <div class="flex items-start justify-between gap-2">
+                      <div class="flex items-center gap-2.5 min-w-0">
+                        ${logoBadge(u.code)}
+                        <div class="min-w-0">
+                          <div class="flex items-center gap-1.5 flex-wrap">
+                            <span class="text-[13.5px] font-extrabold leading-tight">${esc(u.code)}</span>
+                            <span class="text-[9.5px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap" style="background: rgba(245, 158, 11, 0.16); color: #D97706;">${cdLabel}</span>
+                          </div>
+                          <div class="text-[10.5px] muted truncate mt-0.5">${esc(u.name)}</div>
+                        </div>
+                      </div>
+                      <div class="text-right shrink-0">
+                        <div class="text-[14px] font-extrabold tabular up leading-tight">${fmtRp(u.estAmt)}</div>
+                        <div class="text-[10px] muted mt-0.5">Est. diterima</div>
+                      </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-x-3 gap-y-2 mt-2.5 pt-2.5 border-t text-[11px] tabular" style="border-color: var(--border);">
+                      <div>
+                        <span class="muted block text-[9.5px] font-semibold uppercase tracking-wide">Cum Date</span>
+                        <b class="font-bold">${esc(fmtUpDate(u.cumDate))}</b>
+                      </div>
+                      <div class="col-span-2 sm:col-span-2">
+                        <span class="muted block text-[9.5px] font-semibold uppercase tracking-wide">Tanggal Cair</span>
+                        <div class="inline-flex items-center gap-1.5 flex-wrap font-bold tabular mt-0.5">
+                          <svg class="w-3.5 h-3.5 muted shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                          <span>${esc(fmtUpDate(u.payDate))}</span>
+                          <span class="muted">&bull;</span>
+                          <span data-div-countdown="${esc(u.payDate)}" style="color: #F59E0B;">—</span>
+                        </div>
+                      </div>
+                      <div>
+                        <span class="muted block text-[9.5px] font-semibold uppercase tracking-wide">Jumlah Lot</span>
+                        <b class="font-bold">${fmtNum(u.lots)} lot <span class="muted font-normal">(${fmtNum(u.sh)})</span></b>
+                      </div>
+                      <div>
+                        <span class="muted block text-[9.5px] font-semibold uppercase tracking-wide">Div / Lembar</span>
+                        <b class="font-bold">Rp ${Number(u.dps).toLocaleString('id-ID', { maximumFractionDigits: 2 })}</b>
+                      </div>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          ` : `
+            <div class="text-center py-4 px-3 rounded-xl card-2 text-[11.5px] muted">
+              Belum ada dividen diumumkan yang sudah melewati cum date saat ini.
+            </div>
+          `}
         </div>
 
         <!-- Dividen Diterima (Detail Expandable) -->
@@ -3629,7 +3749,8 @@
 
     // Otomatis catat dividen yang tanggal cairnya sudah lewat (<= hari ini) & saham sudah dibeli sebelumnya
     function autoProcessMaturedDividends(notify = false) {
-      const todayStr = new Date().toISOString().slice(0, 10);
+      // Gunakan waktu lokal WIB (UTC+7) agar dividen yang cair langsung masuk sejak pagi hari tanggal pencairan
+      const todayStr = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
       S.autoDivDone = S.autoDivDone || [];
       S.dh = S.dh || {};
 
@@ -3881,6 +4002,7 @@
 
       bindDynamicEvents();
       initCharts(c);
+      if (typeof updateDivCountdowns === 'function') updateDivCountdowns();
     }
 
     function openTxModal(type = 'beli', code = '') {
@@ -4421,7 +4543,7 @@
     const _deskFab = document.getElementById('deskFabBtn');
     if (_deskFab) _deskFab.addEventListener('click', () => openTxModal('beli'));
     document.getElementById('closeTxModal').addEventListener('click', closeTxModal);
-    document.getElementById('cancelTxBtn').addEventListener('click', closeTxModal);
+    document.getElementById('saveAndNextTxBtn').addEventListener('click', () => saveTxFromForm(true));
     document.getElementById('txModal').addEventListener('click', e => { if (e.target.id === 'txModal') closeTxModal(); });
 
     document.querySelectorAll('#txTypeSeg button').forEach(btn => {
@@ -4435,8 +4557,7 @@
       updateTxEst();
     });
 
-    document.getElementById('txForm').addEventListener('submit', e => {
-      e.preventDefault();
+    function saveTxFromForm(keepOpen = false) {
       const err = document.getElementById('txErr');
       err.classList.add('hidden');
       const date = document.getElementById('txDate').value;
@@ -4488,9 +4609,33 @@
         S.dh[code] = KNOWN_DIVS[code].map(x => ({ ...x }));
       }
       save();
-      closeTxModal();
-      render();
-      toast(existing ? `Perubahan ${ui.txType.toUpperCase()} ${code} disimpan` : `Transaksi ${ui.txType.toUpperCase()} ${code} disimpan`);
+      if (keepOpen) {
+        ui.editingTxId = null;
+        ui.txFeeManual = false;
+        const _codeEl = document.getElementById('txCode');
+        const _lotEl = document.getElementById('txLot');
+        const _pxEl = document.getElementById('txPrice');
+        const _feeEl = document.getElementById('txFee');
+        const _amtEl = document.getElementById('txAmt');
+        const _noteEl = document.getElementById('txNote');
+        if (_codeEl) _codeEl.value = '';
+        if (_lotEl) _lotEl.value = '';
+        if (_pxEl) _pxEl.value = '';
+        if (_feeEl) _feeEl.value = '';
+        if (_amtEl) _amtEl.value = '';
+        if (_noteEl) _noteEl.value = '';
+        const _estEl = document.getElementById('txEst');
+        if (_estEl) _estEl.textContent = 'Estimasi nilai: Rp 0';
+        const _titleEl = document.getElementById('txModalTitle');
+        if (_titleEl) _titleEl.textContent = 'Tambah Transaksi';
+        render();
+        toast(existing ? `Perubahan ${ui.txType.toUpperCase()} ${code} disimpan — silakan lanjut` : `✓ ${ui.txType.toUpperCase()} ${code} disimpan — silakan tambah lagi`);
+        if (_codeEl) setTimeout(() => _codeEl.focus(), 60);
+      } else {
+        closeTxModal();
+        render();
+        toast(existing ? `Perubahan ${ui.txType.toUpperCase()} ${code} disimpan` : `Transaksi ${ui.txType.toUpperCase()} ${code} disimpan`);
+      }
       if (ui.txType === 'beli' || ui.txType === 'jual') {
         autoProcessMaturedDividends(true);
         render();
@@ -4500,6 +4645,11 @@
           fetchHistoryPrices(false);
         }
       }
+    }
+
+    document.getElementById('txForm').addEventListener('submit', e => {
+      e.preventDefault();
+      saveTxFromForm(false);
     });
 
     // Bulk Price Modal Listeners
@@ -5546,6 +5696,34 @@
       cloudPull(false);
       autoRefreshMarketData(true);
     });
+    function updateDivCountdowns() {
+      const els = document.querySelectorAll('[data-div-countdown]');
+      if (!els.length) return;
+      const now = Date.now();
+      const pad = n => String(n).padStart(2, '0');
+      els.forEach(el => {
+        const payStr = el.dataset.divCountdown;
+        if (!payStr) return;
+        const target = new Date(`${payStr}T07:00:00+07:00`).getTime();
+        const diff = target - now;
+        if (!Number.isFinite(target) || diff <= 0) {
+          el.textContent = 'Cair hari ini';
+          return;
+        }
+        const totalSec = Math.floor(diff / 1000);
+        const days = Math.floor(totalSec / 86400);
+        const hrs = Math.floor((totalSec % 86400) / 3600);
+        const mins = Math.floor((totalSec % 3600) / 60);
+        const secs = totalSec % 60;
+        el.textContent = days > 0
+          ? `${days} hari · ${pad(hrs)}:${pad(mins)}:${pad(secs)}`
+          : `${pad(hrs)}:${pad(mins)}:${pad(secs)}`;
+      });
+    }
+    updateDivCountdowns();
+    setInterval(() => {
+      if (!document.hidden) updateDivCountdowns();
+    }, 1000);
     setInterval(() => {
       if (!document.hidden) cloudPull(false);
     }, 10000);
